@@ -240,7 +240,7 @@ export function CartDrawer({
                   ))}
 
                   <div className="cart-clear-wrap">
-                    <button type="button" className="footer-link" onClick={onClearCart}>
+                    <button type="button" className="cart-clear-btn" onClick={onClearCart}>
                       Clear cart
                     </button>
                   </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, SlidersHorizontal } from 'lucide-react';
 import type {
   Brand,
   CartResponse,
@@ -17,7 +18,6 @@ import {
 } from './api/client';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
-import { BrandList } from './components/BrandList';
 import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
 import { CartDrawer } from './components/CartDrawer';
@@ -37,6 +37,15 @@ const EMPTY_CART: CartResponse = {
   },
 };
 
+type PriceRange = 'all' | 'under150' | '150to250' | 'over250';
+
+const PRICE_RANGES: { id: PriceRange; label: string }[] = [
+  { id: 'all', label: 'Any Price' },
+  { id: 'under150', label: 'Under $150' },
+  { id: '150to250', label: '$150 - $250' },
+  { id: 'over250', label: '$250+' },
+];
+
 export function App() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
@@ -48,7 +57,9 @@ export function App() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedBrand, setSelectedBrand] = useState('all');
+  const [priceRange, setPriceRange] = useState<PriceRange>('all');
   const [sortBy, setSortBy] = useState('featured');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<CartResponse>(EMPTY_CART);
@@ -115,13 +126,23 @@ export function App() {
       setProducts(res.products);
       setCategories(res.categories);
     } catch {
-      // keep existing catalog on transient error
+      // keep existing list on transient error
     }
   }, [debouncedQuery, selectedCategory, selectedBrand, sortBy]);
 
   useEffect(() => {
     loadFilteredProducts();
   }, [loadFilteredProducts]);
+
+  const visibleProducts = useMemo(() => {
+    if (priceRange === 'all') return products;
+    return products.filter((p) => {
+      const dollars = p.priceCents / 100;
+      if (priceRange === 'under150') return dollars < 150;
+      if (priceRange === '150to250') return dollars >= 150 && dollars <= 250;
+      return dollars > 250;
+    });
+  }, [products, priceRange]);
 
   const featuredProducts = useMemo(() => {
     const list = allProducts.filter((p) => p.featured);
@@ -133,12 +154,15 @@ export function App() {
     [brands, selectedBrand]
   );
 
+  const activeFilterCount =
+    (selectedBrand !== 'all' ? 1 : 0) + (priceRange !== 'all' ? 1 : 0);
+
   const handleAddToCart = useCallback(
     async (product: Product, quantity = 1) => {
       if (user) {
         try {
           setCart(await api.addToCart(product.id, quantity));
-          showToast(`Added ${quantity} × ${product.name} to cart.`);
+          showToast(`Added ${quantity} × ${product.name}`);
         } catch (err) {
           showToast(err instanceof Error ? err.message : 'Could not add item.');
         }
@@ -155,7 +179,7 @@ export function App() {
 
         writeGuestCart(updated);
         setCart(buildGuestCart(updated, allProducts));
-        showToast(`Added ${quantity} × ${product.name} to cart.`);
+        showToast(`Added ${quantity} × ${product.name}`);
       }
     },
     [user, allProducts, showToast]
@@ -259,7 +283,7 @@ export function App() {
       } catch {
         // ignore
       }
-      showToast('Order placed successfully.');
+      showToast('Order confirmed.');
     },
     [loadFilteredProducts, showToast]
   );
@@ -273,11 +297,15 @@ export function App() {
     setDebouncedQuery('');
     setSelectedCategory('All');
     setSelectedBrand('all');
+    setPriceRange('all');
     setSortBy('featured');
   }, []);
 
-  const hasFilters =
-    Boolean(debouncedQuery) || selectedCategory !== 'All' || selectedBrand !== 'all';
+  const hasAnyFilter =
+    Boolean(debouncedQuery) ||
+    selectedCategory !== 'All' ||
+    selectedBrand !== 'all' ||
+    priceRange !== 'all';
 
   return (
     <div>
@@ -306,36 +334,29 @@ export function App() {
           featuredProducts={featuredProducts}
           onInspectProduct={setActiveProduct}
           onQuickAdd={(product) => handleAddToCart(product, 1)}
-          brandCount={brands.length || 6}
-          productCount={allProducts.length || 12}
-        />
-
-        <BrandList
-          brands={brands}
-          selectedBrand={selectedBrand}
-          onSelectBrand={(slug) => {
-            setSelectedBrand(slug);
+          onQuickTopic={(keyword) => {
+            setSearchQuery(keyword);
+            setDebouncedQuery(keyword);
+            scrollToCatalog();
+          }}
+          onOpenFilters={() => {
+            setFiltersOpen(true);
             scrollToCatalog();
           }}
         />
 
-        <section id="catalog" className="section section-grey">
+        <section id="catalog" className="catalog-section">
           <div className="container">
-            <div className="section-head">
-              <div>
-                <div className="section-label">
-                  <span className="section-label-line" />
-                  <span>Catalog</span>
-                </div>
-                <h2 className="section-title">All Tech Tools</h2>
-                <p className="section-desc">
-                  Showing <strong className="mono">{products.length}</strong>{' '}
-                  {products.length === 1 ? 'product' : 'products'}.
-                </p>
+            <div className="catalog-top-bar">
+              <div className="catalog-heading-group">
+                <h2 className="catalog-title">Tech Tools</h2>
+                <span className="catalog-count">
+                  {visibleProducts.length} {visibleProducts.length === 1 ? 'item' : 'items'}
+                </span>
               </div>
             </div>
 
-            <div className="toolbar">
+            <div className="catalog-controls-bar">
               <div className="category-tabs" role="tablist" aria-label="Categories">
                 <button
                   type="button"
@@ -344,7 +365,7 @@ export function App() {
                   className={`tab-btn${selectedCategory === 'All' ? ' active' : ''}`}
                   onClick={() => setSelectedCategory('All')}
                 >
-                  All Tools
+                  All
                 </button>
                 {categories.map((cat) => (
                   <button
@@ -360,20 +381,19 @@ export function App() {
                 ))}
               </div>
 
-              <div className="toolbar-selects">
-                <select
-                  className="select-input"
-                  value={selectedBrand}
-                  onChange={(e) => setSelectedBrand(e.target.value)}
-                  aria-label="Filter by brand"
+              <div className="controls-right">
+                <button
+                  type="button"
+                  className={`filter-toggle-btn${filtersOpen ? ' open' : ''}`}
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen((v) => !v)}
                 >
-                  <option value="all">All Brands</option>
-                  {brands.map((brand) => (
-                    <option key={brand.id} value={brand.slug}>
-                      {brand.name}
-                    </option>
-                  ))}
-                </select>
+                  <SlidersHorizontal size={14} />
+                  <span>Brands &amp; Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="filter-count-dot">{activeFilterCount}</span>
+                  )}
+                </button>
 
                 <select
                   className="select-input"
@@ -381,56 +401,86 @@ export function App() {
                   onChange={(e) => setSortBy(e.target.value)}
                   aria-label="Sort products"
                 >
-                  <option value="featured">Sort: Featured</option>
+                  <option value="featured">Featured</option>
                   <option value="price_asc">Price: Low to High</option>
                   <option value="price_desc">Price: High to Low</option>
-                  <option value="rating">Highest Rated</option>
+                  <option value="rating">Top Rated</option>
                   <option value="newest">Newest</option>
                 </select>
               </div>
             </div>
 
-            {activeBrand && (
-              <div className="brand-banner">
-                <div>
-                  <div className="mono brand-banner-meta">
-                    {activeBrand.origin} · Est. {activeBrand.foundedYear}
+            <div className={`collapsible-wrap${filtersOpen ? ' open' : ''}`}>
+              <div className="collapsible-inner">
+                <div className="filter-drawer-card">
+                  <div className="filter-group-row">
+                    <span className="filter-group-label">Brand</span>
+                    <div className="pill-list">
+                      <button
+                        type="button"
+                        className={`brand-pill${selectedBrand === 'all' ? ' active' : ''}`}
+                        onClick={() => setSelectedBrand('all')}
+                      >
+                        All Brands
+                      </button>
+                      {brands.map((brand) => (
+                        <button
+                          key={brand.id}
+                          type="button"
+                          className={`brand-pill${selectedBrand === brand.slug ? ' active' : ''}`}
+                          onClick={() =>
+                            setSelectedBrand(selectedBrand === brand.slug ? 'all' : brand.slug)
+                          }
+                        >
+                          <span>{brand.name}</span>
+                          <span className="brand-pill-count">{brand.productCount}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="brand-banner-name">{activeBrand.name}</div>
-                  <div className="brand-banner-tagline">{activeBrand.tagline}</div>
-                </div>
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={() => setSelectedBrand('all')}
-                >
-                  Clear Brand
-                </button>
-              </div>
-            )}
 
-            {hasFilters && (
+                  <div className="filter-group-row">
+                    <span className="filter-group-label">Price</span>
+                    <div className="pill-list">
+                      {PRICE_RANGES.map((range) => (
+                        <button
+                          key={range.id}
+                          type="button"
+                          className={`brand-pill${priceRange === range.id ? ' active' : ''}`}
+                          onClick={() => setPriceRange(range.id)}
+                        >
+                          {range.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {hasAnyFilter && (
               <div className="active-filters">
                 <div>
-                  Filters:
+                  Active:
                   {debouncedQuery && (
                     <strong className="active-filter-tag">
-                      Search: &ldquo;{debouncedQuery}&rdquo;
+                      &ldquo;{debouncedQuery}&rdquo;
                     </strong>
                   )}
                   {selectedCategory !== 'All' && (
-                    <strong className="active-filter-tag">
-                      Category: {selectedCategory}
-                    </strong>
+                    <strong className="active-filter-tag">{selectedCategory}</strong>
                   )}
                   {activeBrand && (
+                    <strong className="active-filter-tag">{activeBrand.name}</strong>
+                  )}
+                  {priceRange !== 'all' && (
                     <strong className="active-filter-tag">
-                      Brand: {activeBrand.name}
+                      {PRICE_RANGES.find((r) => r.id === priceRange)?.label}
                     </strong>
                   )}
                 </div>
                 <button type="button" className="reset-link" onClick={resetFilters}>
-                  Reset Filters
+                  Clear all
                 </button>
               </div>
             )}
@@ -439,20 +489,21 @@ export function App() {
               <div className="empty-box">
                 <div className="mono">Loading products...</div>
               </div>
-            ) : products.length === 0 ? (
+            ) : visibleProducts.length === 0 ? (
               <div className="empty-box">
-                <h3>No matching products</h3>
-                <p>Try a different search keyword or reset your filters.</p>
+                <h3>No products match your filter</h3>
+                <p>Try clearing a filter or searching another keyword.</p>
                 <button type="button" className="btn-primary" onClick={resetFilters}>
-                  View All Products
+                  Show All Products
                 </button>
               </div>
             ) : (
               <div className="products-grid">
-                {products.map((product) => (
+                {visibleProducts.map((product, index) => (
                   <ProductCard
                     key={product.id}
                     product={product}
+                    index={index}
                     onInspect={setActiveProduct}
                     onAddToCart={handleAddToCart}
                   />
@@ -465,13 +516,9 @@ export function App() {
 
       <Footer
         brands={brands}
-        categories={categories}
         onSelectBrand={(slug) => {
           setSelectedBrand(slug);
-          scrollToCatalog();
-        }}
-        onSelectCategory={(cat) => {
-          setSelectedCategory(cat);
+          setFiltersOpen(true);
           scrollToCatalog();
         }}
       />
@@ -517,7 +564,8 @@ export function App() {
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">
-          {toast}
+          <Check size={15} />
+          <span>{toast}</span>
         </div>
       )}
     </div>

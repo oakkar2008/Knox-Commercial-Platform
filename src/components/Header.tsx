@@ -24,6 +24,20 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+export function KnoxEmblem() {
+  return (
+    <span className="logo-emblem" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 64 64" fill="none">
+        <path
+          d="M15 12h8v17.5L40 12h10L32.8 30.8 51 52H40.6L23 32.5V52h-8V12z"
+          fill="#ffffff"
+        />
+        <circle cx="49" cy="14" r="4" fill="#9ca3af" />
+      </svg>
+    </span>
+  );
+}
+
 export function Header({
   searchQuery,
   onSearchChange,
@@ -91,7 +105,7 @@ export function Header({
     return (
       <div className="search-wrap" ref={isMobile ? undefined : searchBoxRef}>
         <form onSubmit={handleSubmit} className="search-box" role="search">
-          <Search size={16} className="search-icon" />
+          <Search size={15} className="search-icon" />
           <input
             ref={isMobile ? undefined : inputRef}
             type="search"
@@ -102,7 +116,7 @@ export function Header({
               onSearchChange(e.target.value);
               setDropdownOpen(true);
             }}
-            placeholder="Search products, brands, or SKU..."
+            placeholder="Search keyboards, chargers, docks, brands..."
             aria-label="Search products"
           />
           {searchQuery ? (
@@ -125,8 +139,8 @@ export function Header({
         {!isMobile && dropdownOpen && query.length > 0 && (
           <div className="search-dropdown" role="listbox" aria-label="Search suggestions">
             <div className="search-dropdown-head">
-              <span>Results</span>
-              <span>{suggestions.length} shown</span>
+              <span>Quick Results</span>
+              <span>{suggestions.length} found</span>
             </div>
             {suggestions.length > 0 ? (
               suggestions.map((product) => (
@@ -145,9 +159,7 @@ export function Header({
                     className="search-item-img"
                   />
                   <div className="search-item-info">
-                    <div className="search-item-meta">
-                      {product.brand.name} · {product.sku}
-                    </div>
+                    <div className="search-item-meta">{product.brand.name}</div>
                     <div className="search-item-name">{product.name}</div>
                   </div>
                   <div className="search-item-price">{formatPrice(product.priceCents)}</div>
@@ -163,82 +175,58 @@ export function Header({
   }
 
   return (
-    <>
-      <div className="top-strip">
-        <div className="container top-strip-inner">
-          <div className="top-strip-items">
-            <span>Free shipping on orders over $250</span>
-            <span className="top-strip-sep top-strip-extra">/</span>
-            <span className="top-strip-extra">2-year hardware warranty</span>
-          </div>
-          <div className="top-strip-right">Tech Tools &amp; Hardware Store</div>
-        </div>
-      </div>
+    <header className="header">
+      <div className="container">
+        <div className="header-row">
+          <button type="button" className="logo-btn" onClick={onResetHome} aria-label="Knox Home">
+            <KnoxEmblem />
+            <span className="knox-wordmark">
+              Knox<span className="knox-wordmark-dot">.</span>
+            </span>
+          </button>
 
-      <header className="header">
-        <div className="container">
-          <div className="header-row">
-            <button type="button" className="logo-btn" onClick={onResetHome} aria-label="Knox Home">
-              <span className="logo-mark">K</span>
-              <span className="logo-text">
-                <span className="knox-logo">KNOX</span>
-                <span className="logo-sub">Tech Tools Store</span>
-              </span>
-            </button>
+          <div className="desktop-search">{renderSearch(false)}</div>
 
-            <div className="desktop-search">{renderSearch(false)}</div>
-
-            <div className="header-actions">
-              <nav className="nav-links" aria-label="Main navigation">
-                <a href="#catalog" className="nav-link">
-                  Products
-                </a>
-                <a href="#brands" className="nav-link">
-                  Brands
-                </a>
-                <a href="#about" className="nav-link">
-                  About
-                </a>
-              </nav>
-
-              {user ? (
-                <button
-                  type="button"
-                  className="account-btn"
-                  onClick={onOpenAccount}
-                  aria-label="Account and orders"
-                >
-                  <span className="avatar-circle">{getInitials(user.fullName)}</span>
-                  <span className="account-text">{user.fullName.split(' ')[0]}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="account-btn"
-                  onClick={onOpenAuth}
-                  aria-label="Sign in"
-                >
-                  <UserIcon size={16} />
-                  <span className="account-text">Sign In</span>
-                </button>
-              )}
-
+          <div className="header-actions">
+            {user ? (
               <button
                 type="button"
-                className="cart-btn"
-                onClick={onOpenCart}
-                aria-label={`Cart with ${cartCount} items`}
+                className="account-btn"
+                onClick={onOpenAccount}
+                aria-label="Account and orders"
               >
-                <ShoppingBag size={16} />
-                <span>Cart</span>
-                <span className="cart-badge">{cartCount}</span>
+                <span className="avatar-circle">{getInitials(user.fullName)}</span>
+                <span className="account-text">{user.fullName.split(' ')[0]}</span>
               </button>
-            </div>
-          </div>
+            ) : (
+              <button
+                type="button"
+                className="account-btn"
+                onClick={onOpenAuth}
+                aria-label="Sign in"
+              >
+                <UserIcon size={15} />
+                <span className="account-text">Sign In</span>
+              </button>
+            )}
 
-          <div className="mobile-search">{renderSearch(true)}</div>
+            <button
+              type="button"
+              className="cart-btn"
+              onClick={onOpenCart}
+              aria-label={`Cart with ${cartCount} items`}
+            >
+              <ShoppingBag size={15} />
+              <span>Cart</span>
+              <span key={cartCount} className="cart-badge cart-badge-pop">
+                {cartCount}
+              </span>
+            </button>
+          </div>
         </div>
-      </header>
-    </>
+
+        <div className="mobile-search">{renderSearch(true)}</div>
+      </div>
+    </header>
   );
 }

@@ -5,11 +5,17 @@ import { formatPrice } from '../api/client';
 
 interface ProductCardProps {
   product: Product;
+  index: number;
   onInspect: (product: Product) => void;
   onAddToCart: (product: Product, quantity: number) => Promise<void> | void;
 }
 
-export function ProductCard({ product, onInspect, onAddToCart }: ProductCardProps) {
+export function ProductCard({
+  product,
+  index,
+  onInspect,
+  onAddToCart,
+}: ProductCardProps) {
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -24,7 +30,10 @@ export function ProductCard({ product, onInspect, onAddToCart }: ProductCardProp
   }
 
   return (
-    <article className="product-card">
+    <article
+      className="product-card"
+      style={{ animationDelay: `${Math.min(index, 7) * 40}ms` }}
+    >
       <div
         className="product-photo-box"
         onClick={() => onInspect(product)}
@@ -43,12 +52,16 @@ export function ProductCard({ product, onInspect, onAddToCart }: ProductCardProp
             {product.badge}
           </span>
         )}
+        <span className="quick-view-pill">Quick View</span>
       </div>
 
       <div className="product-content">
         <div className="product-top-meta">
           <span className="product-brand">{product.brand.name}</span>
-          <span className="product-sku">{product.sku}</span>
+          <span className="rating-pill">
+            <Star size={11} fill="#121215" stroke="#121215" />
+            <span className="rating-score">{product.rating.toFixed(1)}</span>
+          </span>
         </div>
 
         <button
@@ -61,23 +74,17 @@ export function ProductCard({ product, onInspect, onAddToCart }: ProductCardProp
 
         <p className="product-summary">{product.shortDescription}</p>
 
-        <div className="product-stats-row">
-          <span className="rating-pill">
-            <Star size={12} fill="#111114" stroke="#111114" />
-            <span className="rating-score">{product.rating.toFixed(1)}</span>
-            <span>({product.reviewCount})</span>
-          </span>
+        <div className="product-price-row">
+          <div className="price-group">
+            <span className="price-now">{formatPrice(product.priceCents)}</span>
+            {product.compareAtCents && (
+              <span className="price-old">{formatPrice(product.compareAtCents)}</span>
+            )}
+          </div>
           <span className="stock-tag">
             <span className="stock-dot" />
-            {outOfStock ? 'Out of stock' : `${product.stockCount} in stock`}
+            {outOfStock ? 'Sold out' : `${product.stockCount} left`}
           </span>
-        </div>
-
-        <div className="product-price-row">
-          <span className="price-now">{formatPrice(product.priceCents)}</span>
-          {product.compareAtCents && (
-            <span className="price-old">{formatPrice(product.compareAtCents)}</span>
-          )}
         </div>
 
         <div className="card-buy-row">
@@ -88,7 +95,7 @@ export function ProductCard({ product, onInspect, onAddToCart }: ProductCardProp
               disabled={quantity <= 1 || outOfStock}
               aria-label="Decrease quantity"
             >
-              <Minus size={13} />
+              <Minus size={12} />
             </button>
             <span>{quantity}</span>
             <button
@@ -97,7 +104,7 @@ export function ProductCard({ product, onInspect, onAddToCart }: ProductCardProp
               disabled={quantity >= product.stockCount || outOfStock}
               aria-label="Increase quantity"
             >
-              <Plus size={13} />
+              <Plus size={12} />
             </button>
           </div>
 
