@@ -374,11 +374,6 @@ export function App() {
           featuredProducts={featuredProducts}
           onInspectProduct={setActiveProduct}
           onQuickAdd={(product) => handleAddToCart(product, 1)}
-          onQuickTopic={(keyword) => {
-            setSearchQuery(keyword);
-            setDebouncedQuery(keyword);
-            scrollToCatalog();
-          }}
           onOpenFilters={() => {
             setFiltersOpen(true);
             scrollToCatalog();

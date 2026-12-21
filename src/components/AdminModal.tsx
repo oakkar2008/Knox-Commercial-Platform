@@ -307,7 +307,7 @@ export function AdminModal({
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="e.g. VECTR Macro Pad M-02"
+                        placeholder="e.g. Keywork 6-Key Macro Pad"
                       />
                     </div>
 
@@ -321,7 +321,7 @@ export function AdminModal({
                         required
                         value={sku}
                         onChange={(e) => setSku(e.target.value)}
-                        placeholder="e.g. VCT-M02-BLK"
+                        placeholder="e.g. KW-MP06"
                       />
                     </div>
 
@@ -402,7 +402,7 @@ export function AdminModal({
                         className="form-input"
                         value={badge}
                         onChange={(e) => setBadge(e.target.value)}
-                        placeholder="NEW / PRO / FEATURED"
+                        placeholder="Sale / New"
                       />
                     </div>
 

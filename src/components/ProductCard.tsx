@@ -32,7 +32,7 @@ export function ProductCard({
   return (
     <article
       className="product-card"
-      style={{ animationDelay: `${Math.min(index, 7) * 40}ms` }}
+      style={{ animationDelay: `${Math.min(index, 7) * 35}ms` }}
     >
       <div
         className="product-photo-box"
@@ -48,18 +48,17 @@ export function ProductCard({
       >
         <img src={product.imageUrl} alt={product.name} loading="lazy" />
         {product.badge && (
-          <span className={`product-badge${product.badge === 'NEW' ? ' light' : ''}`}>
+          <span className={`product-badge${product.badge === 'New' ? ' light' : ''}`}>
             {product.badge}
           </span>
         )}
-        <span className="quick-view-pill">Quick View</span>
       </div>
 
       <div className="product-content">
         <div className="product-top-meta">
           <span className="product-brand">{product.brand.name}</span>
           <span className="rating-pill">
-            <Star size={11} fill="#121215" stroke="#121215" />
+            <Star size={11} fill="#18181b" stroke="#18181b" />
             <span className="rating-score">{product.rating.toFixed(1)}</span>
           </span>
         </div>
@@ -83,7 +82,7 @@ export function ProductCard({
           </div>
           <span className="stock-tag">
             <span className="stock-dot" />
-            {outOfStock ? 'Sold out' : `${product.stockCount} left`}
+            {outOfStock ? 'Sold out' : `${product.stockCount} in stock`}
           </span>
         </div>
 

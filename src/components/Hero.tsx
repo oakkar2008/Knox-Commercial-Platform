@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Product } from '../types';
 import { formatPrice } from '../api/client';
 
@@ -7,77 +7,66 @@ interface HeroProps {
   featuredProducts: Product[];
   onInspectProduct: (product: Product) => void;
   onQuickAdd: (product: Product) => void;
-  onQuickTopic: (keyword: string) => void;
   onOpenFilters: () => void;
 }
-
-const QUICK_TOPICS = [
-  { label: 'Keyboards', query: 'keyboard' },
-  { label: 'GaN Power', query: 'GaN' },
-  { label: 'Soldering', query: 'soldering' },
-  { label: 'Headphones', query: 'headphones' },
-  { label: 'Thunderbolt', query: 'thunderbolt' },
-];
 
 export function Hero({
   featuredProducts,
   onInspectProduct,
   onQuickAdd,
-  onQuickTopic,
   onOpenFilters,
 }: HeroProps) {
   const [index, setIndex] = useState(0);
+  const total = featuredProducts.length;
   const current = featuredProducts[index] ?? featuredProducts[0] ?? null;
+
+  function prevItem() {
+    if (total === 0) return;
+    setIndex((i) => (i - 1 + total) % total);
+  }
+
+  function nextItem() {
+    if (total === 0) return;
+    setIndex((i) => (i + 1) % total);
+  }
 
   return (
     <section className="hero">
       <div className="container">
-        <div className="hero-grid">
-          <div className="hero-left">
-            <span className="hero-pill">
-              <span className="hero-pill-dot" />
-              <span>2026 Hardware Lineup · Free Shipping $250+</span>
-            </span>
+        <div className="banner-shell">
+          <div className="banner-copy">
+            <div>
+              <div className="banner-kicker">Featured Hardware</div>
+              <h1 className="hero-title">Workspace &amp; Repair Tools</h1>
+              <p className="hero-text">
+                Aluminum keyboards, GaN chargers, Thunderbolt docks, studio audio, and
+                bench instruments backed by a 2-year warranty.
+              </p>
 
-            <h1 className="hero-title">
-              Precision tools for{' '}
-              <span className="hero-title-italic">modern</span> builders.
-            </h1>
-
-            <p className="hero-text">
-              Engineered keyboards, GaN power gear, studio audio, and diagnostic tools
-              from six independent tech brands.
-            </p>
-
-            <div className="hero-buttons">
-              <a href="#catalog" className="btn-primary">
-                <span>Explore Store</span>
-                <ArrowRight size={16} className="btn-arrow" />
-              </a>
-              <button type="button" className="btn-secondary" onClick={onOpenFilters}>
-                Filter by Brand
-              </button>
+              <div className="hero-buttons">
+                <a href="#catalog" className="btn-primary">
+                  <span>Shop All</span>
+                  <ArrowRight size={15} className="btn-arrow" />
+                </a>
+                <button type="button" className="btn-secondary" onClick={onOpenFilters}>
+                  Browse Brands
+                </button>
+              </div>
             </div>
 
-            <div className="hero-quick-tags">
-              <span className="quick-tag-label">Popular:</span>
-              {QUICK_TOPICS.map((topic) => (
-                <button
-                  key={topic.label}
-                  type="button"
-                  className="quick-chip"
-                  onClick={() => onQuickTopic(topic.query)}
-                >
-                  {topic.label}
-                </button>
-              ))}
+            <div className="banner-perks">
+              <span>Free shipping over $250</span>
+              <span>|</span>
+              <span>30-day returns</span>
+              <span>|</span>
+              <span>2-year warranty</span>
             </div>
           </div>
 
           {current && (
-            <div className="stage-card">
+            <div className="banner-showcase">
               <div
-                className="stage-media"
+                className="banner-media"
                 onClick={() => onInspectProduct(current)}
                 role="button"
                 tabIndex={0}
@@ -89,41 +78,47 @@ export function Hero({
                 }}
               >
                 <img key={current.id} src={current.imageUrl} alt={current.name} />
-                <span className="stage-float-tag">{current.brand.name}</span>
-                <span className="stage-float-price">
-                  {formatPrice(current.priceCents)}
-                </span>
               </div>
 
-              <div className="stage-info-row">
-                <div>
-                  <h2 className="stage-title">{current.name}</h2>
-                  <div className="stage-sub">{current.shortDescription}</div>
+              <div className="banner-product-bar">
+                <div className="banner-product-meta">
+                  <div className="banner-product-brand">
+                    {current.brand.name} · {index + 1} / {total}
+                  </div>
+                  <h2 className="banner-product-name">{current.name}</h2>
                 </div>
-                <button
-                  type="button"
-                  className="stage-add-btn"
-                  onClick={() => onQuickAdd(current)}
-                >
-                  <Plus size={15} />
-                  <span>Add</span>
-                </button>
-              </div>
 
-              <div className="stage-thumbs" role="tablist" aria-label="Featured tools">
-                {featuredProducts.map((item, i) => (
+                <div className="banner-product-actions">
+                  <span className="banner-price">{formatPrice(current.priceCents)}</span>
                   <button
-                    key={item.id}
                     type="button"
-                    role="tab"
-                    aria-selected={i === index}
-                    className={`stage-thumb-btn${i === index ? ' active' : ''}`}
-                    onClick={() => setIndex(i)}
+                    className="btn-primary btn-sm"
+                    onClick={() => onQuickAdd(current)}
                   >
-                    <img src={item.imageUrl} alt={item.name} />
-                    <span className="stage-thumb-name">{item.brand.name}</span>
+                    <Plus size={14} />
+                    <span>Add</span>
                   </button>
-                ))}
+                  {total > 1 && (
+                    <div className="banner-nav">
+                      <button
+                        type="button"
+                        className="banner-arrow-btn"
+                        onClick={prevItem}
+                        aria-label="Previous featured product"
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="banner-arrow-btn"
+                        onClick={nextItem}
+                        aria-label="Next featured product"
+                      >
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

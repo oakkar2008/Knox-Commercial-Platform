@@ -25,15 +25,14 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function KnoxEmblem() {
+export function KnoxMark() {
   return (
-    <span className="logo-emblem" aria-hidden="true">
-      <svg width="17" height="17" viewBox="0 0 64 64" fill="none">
+    <span className="logo-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 64 64" fill="none">
         <path
-          d="M15 12h8v17.5L40 12h10L32.8 30.8 51 52H40.6L23 32.5V52h-8V12z"
+          d="M17 14h7.5v15L39 14h9.5L33 30.8 49.5 50H40L24.5 31.8V50H17V14z"
           fill="#ffffff"
         />
-        <circle cx="49" cy="14" r="4" fill="#9ca3af" />
       </svg>
     </span>
   );
@@ -55,7 +54,6 @@ export function Header({
 }: HeaderProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -63,16 +61,8 @@ export function Header({
         setDropdownOpen(false);
       }
     }
-
     function handleKeyDown(e: KeyboardEvent) {
-      const tag = document.activeElement?.tagName;
-      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
-        e.preventDefault();
-        inputRef.current?.focus();
-        setDropdownOpen(true);
-      } else if (e.key === 'Escape') {
-        setDropdownOpen(false);
-      }
+      if (e.key === 'Escape') setDropdownOpen(false);
     }
 
     document.addEventListener('mousedown', handleOutsideClick);
@@ -109,7 +99,6 @@ export function Header({
         <form onSubmit={handleSubmit} className="search-box" role="search">
           <Search size={15} className="search-icon" />
           <input
-            ref={isMobile ? undefined : inputRef}
             type="search"
             className="search-input"
             value={searchQuery}
@@ -118,10 +107,10 @@ export function Header({
               onSearchChange(e.target.value);
               setDropdownOpen(true);
             }}
-            placeholder="Search keyboards, chargers, docks, brands..."
+            placeholder="Search products or brands..."
             aria-label="Search products"
           />
-          {searchQuery ? (
+          {searchQuery && (
             <button
               type="button"
               className="icon-btn-plain"
@@ -133,15 +122,13 @@ export function Header({
             >
               <X size={15} />
             </button>
-          ) : (
-            !isMobile && <span className="search-shortcut">/</span>
           )}
         </form>
 
         {!isMobile && dropdownOpen && query.length > 0 && (
           <div className="search-dropdown" role="listbox" aria-label="Search suggestions">
             <div className="search-dropdown-head">
-              <span>Quick Results</span>
+              <span>Products</span>
               <span>{suggestions.length} found</span>
             </div>
             {suggestions.length > 0 ? (
@@ -181,10 +168,8 @@ export function Header({
       <div className="container">
         <div className="header-row">
           <button type="button" className="logo-btn" onClick={onResetHome} aria-label="Knox Home">
-            <KnoxEmblem />
-            <span className="knox-wordmark">
-              Knox<span className="knox-wordmark-dot">.</span>
-            </span>
+            <KnoxMark />
+            <span className="knox-wordmark">Knox</span>
           </button>
 
           <div className="desktop-search">{renderSearch(false)}</div>

@@ -1,4 +1,4 @@
-/* Stripe Test Mode Card Section inside Checkout */
+/* Checkout Card Payment Section */
 .payment-card-box {
   margin-top: 6px;
   padding: 14px;
@@ -22,14 +22,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-main);
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--bg-white);
-  border: 1px solid var(--border-strong);
 }
 
 .fill-test-btn {
@@ -48,8 +43,7 @@
 }
 
 .payment-hint {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 
@@ -65,7 +59,7 @@
   margin-top: 6px;
 }
 
-/* Subtle Demo Admin Link inside Auth Modal */
+/* Demo Admin Link inside Auth Modal */
 .demo-admin-box {
   padding-top: 8px;
   border-top: 1px solid var(--border);
@@ -79,33 +73,29 @@
 
 /* Header Admin Button */
 .admin-nav-btn {
-  height: 40px;
+  height: 38px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 0 13px;
-  border-radius: 999px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
   background: var(--bg-page);
   color: var(--text-main);
   font-size: 13px;
   font-weight: 600;
-  transition:
-    transform 0.2s var(--ease-smooth),
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .admin-nav-btn:hover {
   background: var(--text-main);
   border-color: var(--text-main);
   color: var(--text-light);
-  transform: translateY(-1px);
 }
 
 /* Admin Dashboard Modal */
 .modal-xl {
-  max-width: 1080px;
+  max-width: 1060px;
   height: 88vh;
 }
 
@@ -126,19 +116,18 @@
 }
 
 .stat-tile-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .stat-tile-value {
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 700;
   margin-top: 4px;
   color: var(--text-main);
+  font-variant-numeric: tabular-nums;
 }
 
 .admin-toolbar {
@@ -162,8 +151,7 @@
   padding: 18px;
   background: var(--bg-page);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  animation: fadeUp 0.22s var(--ease-smooth);
+  border-radius: var(--radius-md);
 }
 
 .admin-form-head {
@@ -218,18 +206,16 @@
 
 .admin-table th {
   text-align: left;
-  padding: 11px 12px;
+  padding: 10px 12px;
   background: var(--bg-page);
   border-bottom: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .admin-table td {
-  padding: 11px 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--bg-soft);
   vertical-align: middle;
 }
@@ -269,7 +255,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .row-action-btn:hover {
@@ -280,17 +266,16 @@
 .row-action-btn.danger:hover {
   border-color: var(--red-error);
   color: var(--red-error);
-  background: #fbf3f3;
+  background: #fcf4f4;
 }
 
 .status-select {
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
-  background: var(--bg-page);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
+  background: var(--bg-white);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }

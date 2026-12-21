@@ -1,5 +1,5 @@
 import type { Brand } from '../types';
-import { KnoxEmblem } from './Header';
+import { KnoxMark } from './Header';
 
 interface FooterProps {
   brands: Brand[];
@@ -12,19 +12,17 @@ export function Footer({ brands, onSelectBrand }: FooterProps) {
       <div className="container">
         <div className="footer-top">
           <div className="footer-brand-group">
-            <KnoxEmblem />
-            <span className="knox-wordmark knox-wordmark-inverse">
-              Knox<span className="knox-wordmark-dot">.</span>
-            </span>
-            <span className="footer-tagline">Modern tech tools &amp; desk hardware</span>
+            <KnoxMark />
+            <span className="knox-wordmark">Knox</span>
+            <span className="footer-tagline">Tech tools and desk hardware</span>
           </div>
 
           <div className="footer-perks">
-            <span>Free Shipping $250+</span>
-            <span>·</span>
-            <span>2-Year Warranty</span>
-            <span>·</span>
-            <span>30-Day Returns</span>
+            <span>support@knox-store.com</span>
+            <span>|</span>
+            <span>Free shipping over $250</span>
+            <span>|</span>
+            <span>2-year warranty</span>
           </div>
         </div>
 
