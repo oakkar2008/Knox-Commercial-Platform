@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getDb } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { getUserCart } from './cart.js';
+import { detectCardBrand, isValidCardNumber } from './payments.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -15,12 +16,25 @@ const orderSchema = z.object({
   shippingCity: z.string().trim().min(2, 'City is required').max(80),
   shippingPostal: z.string().trim().min(2, 'Postal code is required').max(30),
   shippingCountry: z.string().trim().min(2, 'Country is required').max(80),
+  cardNumber: z.string().trim().min(13, 'Enter a valid card number').max(25),
+  cardExpiry: z
+    .string()
+    .trim()
+    .regex(/^(0[1-9]|1[0-2])\s*\/\s*\d{2}$/, 'Use MM/YY format for expiry'),
+  cardCvc: z
+    .string()
+    .trim()
+    .regex(/^\d{3,4}$/, 'Enter a 3 or 4 digit CVC'),
 });
 
 function makeOrderNumber() {
   const year = new Date().getFullYear();
   const code = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `KNX-${year}-${code}`;
+}
+
+function makeTestPaymentRef() {
+  return `pi_test_${crypto.randomBytes(8).toString('hex')}`;
 }
 
 router.get('/', async (req, res, next) => {
@@ -46,6 +60,9 @@ router.get('/', async (req, res, next) => {
         shippingCents: Number(order.shipping_cents),
         taxCents: Number(order.tax_cents),
         totalCents: Number(order.total_cents),
+        paymentMethod: order.payment_method || 'Card (Test)',
+        paymentStatus: order.payment_status || 'Paid',
+        paymentRef: order.payment_ref || null,
         shipping: {
           name: order.shipping_name,
           email: order.shipping_email,
@@ -57,7 +74,7 @@ router.get('/', async (req, res, next) => {
         createdAt: order.created_at,
         items: items.map((item) => ({
           id: Number(item.id),
-          productId: Number(item.product_id),
+          productId: item.product_id ? Number(item.product_id) : 0,
           productName: item.product_name,
           productSku: item.product_sku,
           productImage: item.product_image,
@@ -78,7 +95,21 @@ router.post('/', async (req, res, next) => {
     const parsed = orderSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
-        error: parsed.error.issues[0]?.message || 'Please complete all shipping fields.',
+        error: parsed.error.issues[0]?.message || 'Please complete shipping and card details.',
+      });
+    }
+
+    const digits = parsed.data.cardNumber.replace(/\D/g, '');
+    // Official Stripe test decline card simulation
+    if (digits === '4000000000000002') {
+      return res.status(402).json({
+        error: 'Your card was declined (Stripe test decline card). Try 4242 4242 4242 4242.',
+      });
+    }
+
+    if (!isValidCardNumber(digits)) {
+      return res.status(400).json({
+        error: 'Invalid card number. Use Stripe test card 4242 4242 4242 4242.',
       });
     }
 
@@ -97,14 +128,19 @@ router.post('/', async (req, res, next) => {
     }
 
     const s = parsed.data;
+    const cardBrand = detectCardBrand(digits);
+    const paymentMethod = `${cardBrand} •••• ${digits.slice(-4)} (Test)`;
+    const paymentRef = makeTestPaymentRef();
+
     const order = await db.queryOne(
       `INSERT INTO orders (
          order_number, user_id, status,
          subtotal_cents, shipping_cents, tax_cents, total_cents,
+         payment_method, payment_status, payment_ref,
          shipping_name, shipping_email, shipping_address,
          shipping_city, shipping_postal, shipping_country
        )
-       VALUES (?, ?, 'Confirmed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, 'Confirmed', ?, ?, ?, ?, ?, 'Paid', ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`,
       [
         makeOrderNumber(),
@@ -113,6 +149,8 @@ router.post('/', async (req, res, next) => {
         cart.summary.shippingCents,
         cart.summary.taxCents,
         cart.summary.totalCents,
+        paymentMethod,
+        paymentRef,
         s.shippingName,
         s.shippingEmail,
         s.shippingAddress,
@@ -158,6 +196,9 @@ router.post('/', async (req, res, next) => {
         shippingCents: Number(order.shipping_cents),
         taxCents: Number(order.tax_cents),
         totalCents: Number(order.total_cents),
+        paymentMethod: order.payment_method,
+        paymentStatus: order.payment_status,
+        paymentRef: order.payment_ref,
         shipping: {
           name: order.shipping_name,
           email: order.shipping_email,

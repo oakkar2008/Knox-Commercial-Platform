@@ -97,11 +97,29 @@ class PostgresDB {
   }
 }
 
+async function ensureOrderPaymentColumns(conn) {
+  const columns = [
+    ["payment_method", "TEXT NOT NULL DEFAULT 'Card (Test)'"],
+    ["payment_status", "TEXT NOT NULL DEFAULT 'Paid'"],
+    ["payment_ref", "TEXT"],
+  ];
+
+  for (const [col, def] of columns) {
+    try {
+      await conn.execRaw(`ALTER TABLE orders ADD COLUMN ${col} ${def};`);
+    } catch {
+      // Column already exists
+    }
+  }
+}
+
 async function setupTables(conn) {
   const idType =
     conn.dialect === 'postgres' ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
   const nowDefault =
-    conn.dialect === 'postgres' ? 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP' : "TEXT DEFAULT (datetime('now'))";
+    conn.dialect === 'postgres'
+      ? 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP'
+      : "TEXT DEFAULT (datetime('now'))";
 
   const statements = [
     `CREATE TABLE IF NOT EXISTS users (
@@ -160,6 +178,9 @@ async function setupTables(conn) {
       shipping_cents INTEGER NOT NULL,
       tax_cents INTEGER NOT NULL,
       total_cents INTEGER NOT NULL,
+      payment_method TEXT NOT NULL DEFAULT 'Card (Test)',
+      payment_status TEXT NOT NULL DEFAULT 'Paid',
+      payment_ref TEXT,
       shipping_name TEXT NOT NULL,
       shipping_email TEXT NOT NULL,
       shipping_address TEXT NOT NULL,
@@ -171,7 +192,7 @@ async function setupTables(conn) {
     `CREATE TABLE IF NOT EXISTS order_items (
       id ${idType},
       order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-      product_id INTEGER NOT NULL REFERENCES products(id),
+      product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
       product_name TEXT NOT NULL,
       product_sku TEXT NOT NULL,
       product_image TEXT NOT NULL,
@@ -187,6 +208,8 @@ async function setupTables(conn) {
   for (const sql of statements) {
     await conn.execRaw(sql);
   }
+
+  await ensureOrderPaymentColumns(conn);
 }
 
 export async function getDb() {

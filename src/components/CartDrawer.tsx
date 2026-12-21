@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  CreditCard,
   Lock,
   Minus,
   Plus,
@@ -25,6 +26,17 @@ interface CartDrawerProps {
   onOpenAccountOrders: () => void;
 }
 
+function formatCardDigits(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 16);
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+}
+
+function formatExpiryInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+}
+
 export function CartDrawer({
   open,
   onClose,
@@ -38,15 +50,29 @@ export function CartDrawer({
   onOpenAccountOrders,
 }: CartDrawerProps) {
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
+  const [stripeEnabled, setStripeEnabled] = useState(false);
+
   const [shippingName, setShippingName] = useState('');
   const [shippingEmail, setShippingEmail] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingCity, setShippingCity] = useState('');
   const [shippingPostal, setShippingPostal] = useState('');
   const [shippingCountry, setShippingCountry] = useState('United States');
+
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    api
+      .getPaymentConfig()
+      .then((res) => setStripeEnabled(res.stripeEnabled))
+      .catch(() => setStripeEnabled(false));
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -86,11 +112,31 @@ export function CartDrawer({
     Math.round((summary.subtotalCents / summary.freeShippingThresholdCents) * 100)
   );
 
+  function fillStripeTestCard() {
+    setCardNumber('4242 4242 4242 4242');
+    setCardExpiry('12/28');
+    setCardCvc('424');
+    setError(null);
+  }
+
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
+      if (stripeEnabled && !cardNumber.trim()) {
+        const { url } = await api.createStripeSession({
+          shippingName,
+          shippingEmail,
+          shippingAddress,
+          shippingCity,
+          shippingPostal,
+          shippingCountry,
+        });
+        window.location.href = url;
+        return;
+      }
+
       const { order } = await api.createOrder({
         shippingName,
         shippingEmail,
@@ -98,12 +144,18 @@ export function CartDrawer({
         shippingCity,
         shippingPostal,
         shippingCountry,
+        cardNumber,
+        cardExpiry,
+        cardCvc,
       });
       setConfirmedOrder(order);
+      setCardNumber('');
+      setCardExpiry('');
+      setCardCvc('');
       setStep('confirmed');
       onOrderCompleted(order);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to place order.');
+      setError(err instanceof Error ? err.message : 'Unable to process payment.');
     } finally {
       setSubmitting(false);
     }
@@ -134,7 +186,7 @@ export function CartDrawer({
             )}
             <h2 className="panel-title">
               {step === 'cart' && `Shopping Cart (${summary.totalItems})`}
-              {step === 'checkout' && 'Shipping Details'}
+              {step === 'checkout' && 'Checkout & Payment'}
               {step === 'confirmed' && 'Order Confirmed'}
             </h2>
           </div>
@@ -283,7 +335,7 @@ export function CartDrawer({
                 ) : (
                   <div className="checkout-cta">
                     <div className="alert-info">
-                      Sign in or create an account to save your cart and complete checkout.
+                      Sign in or create an account to save your cart and pay at checkout.
                     </div>
                     <button
                       type="button"
@@ -386,6 +438,86 @@ export function CartDrawer({
                   onChange={(e) => setShippingCountry(e.target.value)}
                 />
               </div>
+
+              <div className="payment-card-box">
+                <div className="payment-card-head">
+                  <span className="payment-badge">
+                    <CreditCard size={13} />
+                    <span>{stripeEnabled ? 'Stripe Checkout Ready' : 'Stripe Test Mode'}</span>
+                  </span>
+                  {!stripeEnabled && (
+                    <button
+                      type="button"
+                      className="fill-test-btn"
+                      onClick={fillStripeTestCard}
+                    >
+                      Fill Test Card (4242)
+                    </button>
+                  )}
+                </div>
+
+                {stripeEnabled ? (
+                  <div className="payment-hint">
+                    You will be redirected to Stripe&apos;s secure Checkout page to complete
+                    test payment.
+                  </div>
+                ) : (
+                  <>
+                    <div className="form-field">
+                      <label className="form-label" htmlFor="card-number">
+                        Card Number
+                      </label>
+                      <input
+                        id="card-number"
+                        className="form-input mono"
+                        inputMode="numeric"
+                        required
+                        placeholder="4242 4242 4242 4242"
+                        value={cardNumber}
+                        onChange={(e) => setCardNumber(formatCardDigits(e.target.value))}
+                      />
+                    </div>
+
+                    <div className="form-grid-2">
+                      <div className="form-field">
+                        <label className="form-label" htmlFor="card-expiry">
+                          Expiry (MM/YY)
+                        </label>
+                        <input
+                          id="card-expiry"
+                          className="form-input mono"
+                          inputMode="numeric"
+                          required
+                          placeholder="12/28"
+                          value={cardExpiry}
+                          onChange={(e) => setCardExpiry(formatExpiryInput(e.target.value))}
+                        />
+                      </div>
+                      <div className="form-field">
+                        <label className="form-label" htmlFor="card-cvc">
+                          CVC
+                        </label>
+                        <input
+                          id="card-cvc"
+                          className="form-input mono"
+                          inputMode="numeric"
+                          required
+                          maxLength={4}
+                          placeholder="424"
+                          value={cardCvc}
+                          onChange={(e) =>
+                            setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4))
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="payment-hint">
+                      Test card: 4242 4242 4242 4242 · Test decline: 4000 0000 0000 0002
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="cart-foot">
@@ -398,7 +530,14 @@ export function CartDrawer({
                 className="btn-primary btn-full checkout-cta"
                 disabled={submitting}
               >
-                {submitting ? 'Placing Order...' : 'Place Order'}
+                <Lock size={14} />
+                <span>
+                  {submitting
+                    ? 'Processing Payment...'
+                    : stripeEnabled
+                    ? `Pay ${formatPriceExact(summary.totalCents)} with Stripe`
+                    : `Pay ${formatPriceExact(summary.totalCents)}`}
+                </span>
               </button>
             </div>
           </form>
@@ -409,8 +548,8 @@ export function CartDrawer({
             <div className="confirm-head">
               <CheckCircle2 size={42} strokeWidth={1.6} />
               <div className="mono panel-sub">ORDER {confirmedOrder.orderNumber}</div>
-              <h3>Order Placed</h3>
-              <p>Your order has been saved to your Knox account.</p>
+              <h3>Payment Confirmed</h3>
+              <p>Your order has been paid and saved to your Knox account.</p>
             </div>
 
             <div className="order-card">
@@ -429,8 +568,17 @@ export function CartDrawer({
                     </span>
                   </div>
                 ))}
+                <div className="payment-meta-line">
+                  <span>{confirmedOrder.paymentMethod || 'Card (Test)'}</span>
+                  <span className="mono">{confirmedOrder.paymentStatus || 'Paid'}</span>
+                </div>
+                {confirmedOrder.paymentRef && (
+                  <div className="mono panel-sub" style={{ marginTop: 4 }}>
+                    Ref: {confirmedOrder.paymentRef}
+                  </div>
+                )}
                 <div className="order-total-row">
-                  <span>Total</span>
+                  <span>Total Paid</span>
                   <span className="mono">
                     {formatPriceExact(confirmedOrder.totalCents)}
                   </span>

@@ -164,6 +164,10 @@ export function AccountModal({
                         </div>
                       </div>
                     ))}
+                    <div className="payment-meta-line">
+                      <span>{order.paymentMethod || 'Card (Test)'}</span>
+                      <span className="mono">{order.paymentStatus || 'Paid'}</span>
+                    </div>
                     <div className="order-ship-to">
                       Ship to: {order.shipping.name}, {order.shipping.address},{' '}
                       {order.shipping.city} {order.shipping.postal},{' '}
