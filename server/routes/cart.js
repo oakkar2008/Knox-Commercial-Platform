@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { getDb } from '../db/database.js';
-import { requireAuth } from '../utils/auth.js';
+import { getDb } from '../db/index.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -9,10 +9,9 @@ export const FREE_SHIPPING_THRESHOLD_CENTS = 25000;
 export const STANDARD_SHIPPING_CENTS = 1500;
 export const TAX_RATE = 0.08;
 
-export async function loadUserCart(db, userId) {
+export async function getUserCart(db, userId) {
   const rows = await db.query(
     `SELECT
-       ci.id AS cart_item_id,
        ci.product_id,
        ci.quantity,
        p.slug,
@@ -33,7 +32,7 @@ export async function loadUserCart(db, userId) {
   );
 
   const items = rows.map((row) => {
-    const unitPriceCents = Number(row.price_cents);
+    const priceCents = Number(row.price_cents);
     const quantity = Number(row.quantity);
     return {
       productId: Number(row.product_id),
@@ -43,11 +42,11 @@ export async function loadUserCart(db, userId) {
       category: row.category,
       brandName: row.brand_name,
       brandSlug: row.brand_slug,
-      priceCents: unitPriceCents,
+      priceCents,
       imageUrl: row.image_url,
       stockCount: Number(row.stock_count),
       quantity,
-      lineTotalCents: unitPriceCents * quantity,
+      lineTotalCents: priceCents * quantity,
     };
   });
 
@@ -58,7 +57,6 @@ export async function loadUserCart(db, userId) {
       ? 0
       : STANDARD_SHIPPING_CENTS;
   const taxCents = Math.round(subtotalCents * TAX_RATE);
-  const totalCents = subtotalCents + shippingCents + taxCents;
 
   return {
     items,
@@ -68,7 +66,7 @@ export async function loadUserCart(db, userId) {
       shippingCents,
       freeShippingThresholdCents: FREE_SHIPPING_THRESHOLD_CENTS,
       taxCents,
-      totalCents,
+      totalCents: subtotalCents + shippingCents + taxCents,
     },
   };
 }
@@ -78,8 +76,7 @@ router.use(requireAuth);
 router.get('/', async (req, res, next) => {
   try {
     const db = await getDb();
-    const cart = await loadUserCart(db, req.user.id);
-    return res.json(cart);
+    return res.json(await getUserCart(db, req.user.id));
   } catch (err) {
     return next(err);
   }
@@ -103,11 +100,9 @@ router.post('/', async (req, res, next) => {
       'SELECT id, stock_count FROM products WHERE id = ?',
       [productId]
     );
-    if (!product) {
-      return res.status(404).json({ error: 'Product not found.' });
-    }
+    if (!product) return res.status(404).json({ error: 'Product not found.' });
     if (Number(product.stock_count) <= 0) {
-      return res.status(400).json({ error: 'This product is currently out of stock.' });
+      return res.status(400).json({ error: 'This product is out of stock.' });
     }
 
     const existing = await db.queryOne(
@@ -132,8 +127,7 @@ router.post('/', async (req, res, next) => {
       );
     }
 
-    const cart = await loadUserCart(db, req.user.id);
-    return res.status(201).json(cart);
+    return res.status(201).json(await getUserCart(db, req.user.id));
   } catch (err) {
     return next(err);
   }
@@ -142,12 +136,9 @@ router.post('/', async (req, res, next) => {
 router.patch('/:productId', async (req, res, next) => {
   try {
     const productId = Number(req.params.productId);
-    const schema = z.object({
-      quantity: z.number().int().min(0).max(99),
-    });
-    const parsed = schema.safeParse(req.body);
+    const parsed = z.object({ quantity: z.number().int().min(0).max(99) }).safeParse(req.body);
     if (!Number.isInteger(productId) || productId <= 0 || !parsed.success) {
-      return res.status(400).json({ error: 'Invalid cart update request.' });
+      return res.status(400).json({ error: 'Invalid cart update.' });
     }
 
     const db = await getDb();
@@ -161,29 +152,28 @@ router.patch('/:productId', async (req, res, next) => {
         'SELECT id, stock_count FROM products WHERE id = ?',
         [productId]
       );
-      if (!product) {
-        return res.status(404).json({ error: 'Product not found.' });
-      }
-      const cappedQty = Math.min(Number(product.stock_count), parsed.data.quantity);
+      if (!product) return res.status(404).json({ error: 'Product not found.' });
+
+      const qty = Math.min(Number(product.stock_count), parsed.data.quantity);
       const existing = await db.queryOne(
         'SELECT id FROM cart_items WHERE user_id = ? AND product_id = ?',
         [req.user.id, productId]
       );
+
       if (existing) {
         await db.execute(
           'UPDATE cart_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [cappedQty, existing.id]
+          [qty, existing.id]
         );
       } else {
         await db.execute(
           'INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)',
-          [req.user.id, productId, cappedQty]
+          [req.user.id, productId, qty]
         );
       }
     }
 
-    const cart = await loadUserCart(db, req.user.id);
-    return res.json(cart);
+    return res.json(await getUserCart(db, req.user.id));
   } catch (err) {
     return next(err);
   }
@@ -200,8 +190,7 @@ router.delete('/:productId', async (req, res, next) => {
       'DELETE FROM cart_items WHERE user_id = ? AND product_id = ?',
       [req.user.id, productId]
     );
-    const cart = await loadUserCart(db, req.user.id);
-    return res.json(cart);
+    return res.json(await getUserCart(db, req.user.id));
   } catch (err) {
     return next(err);
   }
@@ -211,8 +200,7 @@ router.delete('/', async (req, res, next) => {
   try {
     const db = await getDb();
     await db.execute('DELETE FROM cart_items WHERE user_id = ?', [req.user.id]);
-    const cart = await loadUserCart(db, req.user.id);
-    return res.json(cart);
+    return res.json(await getUserCart(db, req.user.id));
   } catch (err) {
     return next(err);
   }

@@ -6,45 +6,42 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 
-let dbInstance = null;
+let db = null;
 
-function convertPlaceholdersToPg(sql) {
-  let index = 0;
-  return sql.replace(/\?/g, () => `$${++index}`);
+// PostgreSQL uses $1, $2 placeholders instead of ?
+function toPgPlaceholders(sql) {
+  let i = 0;
+  return sql.replace(/\?/g, () => `$${++i}`);
 }
 
-class SqliteAdapter {
-  constructor(dbPath) {
+class SqliteDB {
+  constructor(filePath) {
     this.dialect = 'sqlite';
-    this.dbPath = dbPath;
-    this.db = null;
+    this.filePath = filePath;
+    this.conn = null;
   }
 
   async connect() {
-    const dir = path.dirname(this.dbPath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    const folder = path.dirname(this.filePath);
+    if (!fs.existsSync(folder)) {
+      fs.mkdirSync(folder, { recursive: true });
     }
     const { DatabaseSync } = await import('node:sqlite');
-    this.db = new DatabaseSync(this.dbPath);
-    this.db.exec('PRAGMA foreign_keys = ON;');
-    this.db.exec('PRAGMA journal_mode = WAL;');
+    this.conn = new DatabaseSync(this.filePath);
+    this.conn.exec('PRAGMA foreign_keys = ON;');
+    this.conn.exec('PRAGMA journal_mode = WAL;');
   }
 
   async query(sql, params = []) {
-    const stmt = this.db.prepare(sql);
-    return stmt.all(...params);
+    return this.conn.prepare(sql).all(...params);
   }
 
   async queryOne(sql, params = []) {
-    const stmt = this.db.prepare(sql);
-    const row = stmt.get(...params);
-    return row ?? null;
+    return this.conn.prepare(sql).get(...params) ?? null;
   }
 
   async execute(sql, params = []) {
-    const stmt = this.db.prepare(sql);
-    const result = stmt.run(...params);
+    const result = this.conn.prepare(sql).run(...params);
     return {
       changes: Number(result.changes ?? 0),
       lastInsertRowid: result.lastInsertRowid ? Number(result.lastInsertRowid) : null,
@@ -52,11 +49,11 @@ class SqliteAdapter {
   }
 
   async execRaw(sql) {
-    this.db.exec(sql);
+    this.conn.exec(sql);
   }
 }
 
-class PostgresAdapter {
+class PostgresDB {
   constructor(connectionString) {
     this.dialect = 'postgres';
     this.connectionString = connectionString;
@@ -66,20 +63,19 @@ class PostgresAdapter {
   async connect() {
     const pg = await import('pg');
     const Pool = pg.default?.Pool ?? pg.Pool;
-    const isLocalhost =
+    const isLocal =
       this.connectionString.includes('localhost') ||
       this.connectionString.includes('127.0.0.1');
 
     this.pool = new Pool({
       connectionString: this.connectionString,
-      ssl: isLocalhost ? false : { rejectUnauthorized: false },
+      ssl: isLocal ? false : { rejectUnauthorized: false },
     });
     await this.pool.query('SELECT 1');
   }
 
   async query(sql, params = []) {
-    const pgSql = convertPlaceholdersToPg(sql);
-    const res = await this.pool.query(pgSql, params);
+    const res = await this.pool.query(toPgPlaceholders(sql), params);
     return res.rows;
   }
 
@@ -89,8 +85,7 @@ class PostgresAdapter {
   }
 
   async execute(sql, params = []) {
-    const pgSql = convertPlaceholdersToPg(sql);
-    const res = await this.pool.query(pgSql, params);
+    const res = await this.pool.query(toPgPlaceholders(sql), params);
     return {
       changes: res.rowCount ?? 0,
       lastInsertRowid: res.rows?.[0]?.id ? Number(res.rows[0].id) : null,
@@ -102,49 +97,23 @@ class PostgresAdapter {
   }
 }
 
-export async function getDb() {
-  if (dbInstance) {
-    return dbInstance;
-  }
+async function setupTables(conn) {
+  const idType =
+    conn.dialect === 'postgres' ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+  const nowDefault =
+    conn.dialect === 'postgres' ? 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP' : "TEXT DEFAULT (datetime('now'))";
 
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (databaseUrl && (databaseUrl.startsWith('postgres://') || databaseUrl.startsWith('postgresql://'))) {
-    const pgAdapter = new PostgresAdapter(databaseUrl);
-    await pgAdapter.connect();
-    dbInstance = pgAdapter;
-  } else {
-    const dbPath = path.join(ROOT_DIR, 'data', 'knox.db');
-    const sqliteAdapter = new SqliteAdapter(dbPath);
-    await sqliteAdapter.connect();
-    dbInstance = sqliteAdapter;
-  }
-
-  await initSchema(dbInstance);
-  return dbInstance;
-}
-
-async function initSchema(db) {
-  const idCol =
-    db.dialect === 'postgres'
-      ? 'SERIAL PRIMARY KEY'
-      : 'INTEGER PRIMARY KEY AUTOINCREMENT';
-
-  const timestampDefault =
-    db.dialect === 'postgres'
-      ? 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP'
-      : "TEXT DEFAULT (datetime('now'))";
-
-  const schemaStatements = [
+  const statements = [
     `CREATE TABLE IF NOT EXISTS users (
-      id ${idCol},
+      id ${idType},
       full_name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'customer',
-      created_at ${timestampDefault}
+      created_at ${nowDefault}
     );`,
     `CREATE TABLE IF NOT EXISTS brands (
-      id ${idCol},
+      id ${idType},
       slug TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
       tagline TEXT NOT NULL,
@@ -154,7 +123,7 @@ async function initSchema(db) {
       featured INTEGER NOT NULL DEFAULT 1
     );`,
     `CREATE TABLE IF NOT EXISTS products (
-      id ${idCol},
+      id ${idType},
       slug TEXT NOT NULL UNIQUE,
       sku TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
@@ -172,18 +141,18 @@ async function initSchema(db) {
       review_count INTEGER NOT NULL DEFAULT 24,
       badge TEXT,
       featured INTEGER NOT NULL DEFAULT 0,
-      created_at ${timestampDefault}
+      created_at ${nowDefault}
     );`,
     `CREATE TABLE IF NOT EXISTS cart_items (
-      id ${idCol},
+      id ${idType},
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
       quantity INTEGER NOT NULL DEFAULT 1,
-      updated_at ${timestampDefault},
+      updated_at ${nowDefault},
       UNIQUE(user_id, product_id)
     );`,
     `CREATE TABLE IF NOT EXISTS orders (
-      id ${idCol},
+      id ${idType},
       order_number TEXT NOT NULL UNIQUE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'Confirmed',
@@ -197,10 +166,10 @@ async function initSchema(db) {
       shipping_city TEXT NOT NULL,
       shipping_postal TEXT NOT NULL,
       shipping_country TEXT NOT NULL,
-      created_at ${timestampDefault}
+      created_at ${nowDefault}
     );`,
     `CREATE TABLE IF NOT EXISTS order_items (
-      id ${idCol},
+      id ${idType},
       order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
       product_id INTEGER NOT NULL REFERENCES products(id),
       product_name TEXT NOT NULL,
@@ -215,7 +184,22 @@ async function initSchema(db) {
     `CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);`,
   ];
 
-  for (const statement of schemaStatements) {
-    await db.execRaw(statement);
+  for (const sql of statements) {
+    await conn.execRaw(sql);
   }
+}
+
+export async function getDb() {
+  if (db) return db;
+
+  const url = process.env.DATABASE_URL?.trim();
+  if (url && (url.startsWith('postgres://') || url.startsWith('postgresql://'))) {
+    db = new PostgresDB(url);
+  } else {
+    db = new SqliteDB(path.join(ROOT_DIR, 'data', 'knox.db'));
+  }
+
+  await db.connect();
+  await setupTables(db);
+  return db;
 }

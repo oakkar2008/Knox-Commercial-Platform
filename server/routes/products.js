@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { getDb } from '../db/database.js';
+import { getDb } from '../db/index.js';
 
 const router = Router();
 
-function mapProduct(row) {
+function formatProduct(row) {
   let specs = {};
   let highlights = [];
   try {
@@ -50,14 +50,8 @@ router.get('/brands', async (_req, res, next) => {
     const db = await getDb();
     const rows = await db.query(`
       SELECT
-        b.id,
-        b.slug,
-        b.name,
-        b.tagline,
-        b.origin,
-        b.specialty,
-        b.founded_year,
-        b.featured,
+        b.id, b.slug, b.name, b.tagline, b.origin,
+        b.specialty, b.founded_year, b.featured,
         COUNT(p.id) AS product_count
       FROM brands b
       LEFT JOIN products p ON p.brand_id = b.id
@@ -91,15 +85,13 @@ router.get('/products', async (req, res, next) => {
     const brand = String(req.query.brand || '').trim().toLowerCase();
     const sort = String(req.query.sort || 'featured').trim();
     const featuredOnly = req.query.featured === 'true';
-    const minPrice = req.query.minPrice ? Number(req.query.minPrice) : null;
-    const maxPrice = req.query.maxPrice ? Number(req.query.maxPrice) : null;
 
-    const conditions = [];
+    const where = [];
     const params = [];
 
     if (q) {
-      const pattern = `%${q}%`;
-      conditions.push(`(
+      const like = `%${q}%`;
+      where.push(`(
         LOWER(p.name) LIKE ? OR
         LOWER(p.sku) LIKE ? OR
         LOWER(p.category) LIKE ? OR
@@ -107,40 +99,33 @@ router.get('/products', async (req, res, next) => {
         LOWER(p.description) LIKE ? OR
         LOWER(b.name) LIKE ?
       )`);
-      params.push(pattern, pattern, pattern, pattern, pattern, pattern);
+      params.push(like, like, like, like, like, like);
     }
 
     if (category && category !== 'All') {
-      conditions.push('p.category = ?');
+      where.push('p.category = ?');
       params.push(category);
     }
 
     if (brand && brand !== 'all') {
-      conditions.push('b.slug = ?');
+      where.push('b.slug = ?');
       params.push(brand);
     }
 
     if (featuredOnly) {
-      conditions.push('p.featured = 1');
+      where.push('p.featured = 1');
     }
 
-    if (minPrice !== null && !Number.isNaN(minPrice)) {
-      conditions.push('p.price_cents >= ?');
-      params.push(Math.round(minPrice * 100));
-    }
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
 
-    if (maxPrice !== null && !Number.isNaN(maxPrice)) {
-      conditions.push('p.price_cents <= ?');
-      params.push(Math.round(maxPrice * 100));
-    }
-
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
-    let orderBy = 'ORDER BY p.featured DESC, p.rating DESC, p.id ASC';
-    if (sort === 'price_asc') orderBy = 'ORDER BY p.price_cents ASC, p.id ASC';
-    else if (sort === 'price_desc') orderBy = 'ORDER BY p.price_cents DESC, p.id ASC';
-    else if (sort === 'rating') orderBy = 'ORDER BY p.rating DESC, p.review_count DESC';
-    else if (sort === 'newest') orderBy = 'ORDER BY p.id DESC';
+    const sortMap = {
+      featured: 'ORDER BY p.featured DESC, p.rating DESC, p.id ASC',
+      price_asc: 'ORDER BY p.price_cents ASC, p.id ASC',
+      price_desc: 'ORDER BY p.price_cents DESC, p.id ASC',
+      rating: 'ORDER BY p.rating DESC, p.review_count DESC',
+      newest: 'ORDER BY p.id DESC',
+    };
+    const orderBy = sortMap[sort] || sortMap.featured;
 
     const rows = await db.query(
       `SELECT
@@ -151,7 +136,7 @@ router.get('/products', async (req, res, next) => {
          b.tagline AS brand_tagline
        FROM products p
        INNER JOIN brands b ON b.id = p.brand_id
-       ${whereClause}
+       ${whereSql}
        ${orderBy}`,
       params
     );
@@ -161,7 +146,7 @@ router.get('/products', async (req, res, next) => {
     );
 
     return res.json({
-      products: rows.map(mapProduct),
+      products: rows.map(formatProduct),
       total: rows.length,
       categories: categoryRows.map((c) => ({
         name: c.category,
@@ -209,8 +194,8 @@ router.get('/products/:slug', async (req, res, next) => {
     );
 
     return res.json({
-      product: mapProduct(row),
-      related: relatedRows.map(mapProduct),
+      product: formatProduct(row),
+      related: relatedRows.map(formatProduct),
     });
   } catch (err) {
     return next(err);

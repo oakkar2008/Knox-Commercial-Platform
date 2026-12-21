@@ -2,7 +2,7 @@
   "name": "knox-commerce",
   "version": "1.0.0",
   "private": true,
-  "description": "Knox — Full-stack commercial storefront for precision tech tools and industrial hardware.",
+  "description": "Knox full-stack e-commerce website for tech tools and hardware.",
   "type": "module",
   "engines": {
     "node": ">=22.5.0"
@@ -13,7 +13,7 @@
     "dev:client": "vite",
     "build": "vite build",
     "start": "node server/index.js",
-    "seed": "node server/db/seed-cli.js"
+    "seed": "node server/db/run-seed.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

@@ -1,43 +1,44 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { getDb } from '../db/database.js';
-import { requireAuth } from '../utils/auth.js';
-import { loadUserCart } from './cart.js';
+import { getDb } from '../db/index.js';
+import { requireAuth } from '../middleware/auth.js';
+import { getUserCart } from './cart.js';
 
 const router = Router();
 router.use(requireAuth);
 
-const checkoutSchema = z.object({
+const orderSchema = z.object({
   shippingName: z.string().trim().min(2, 'Recipient name is required').max(100),
-  shippingEmail: z.string().trim().email('Valid email address is required').max(120),
+  shippingEmail: z.string().trim().email('Valid email is required').max(120),
   shippingAddress: z.string().trim().min(5, 'Street address is required').max(180),
   shippingCity: z.string().trim().min(2, 'City is required').max(80),
   shippingPostal: z.string().trim().min(2, 'Postal code is required').max(30),
   shippingCountry: z.string().trim().min(2, 'Country is required').max(80),
 });
 
-function generateOrderNumber() {
+function makeOrderNumber() {
   const year = new Date().getFullYear();
-  const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-  return `KNX-${year}-${suffix}`;
+  const code = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `KNX-${year}-${code}`;
 }
 
 router.get('/', async (req, res, next) => {
   try {
     const db = await getDb();
-    const orders = await db.query(
-      `SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC`,
+    const orderRows = await db.query(
+      'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC',
       [req.user.id]
     );
 
-    const results = [];
-    for (const order of orders) {
+    const orders = [];
+    for (const order of orderRows) {
       const items = await db.query(
         'SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC',
         [order.id]
       );
-      results.push({
+
+      orders.push({
         id: Number(order.id),
         orderNumber: order.order_number,
         status: order.status,
@@ -66,7 +67,7 @@ router.get('/', async (req, res, next) => {
       });
     }
 
-    return res.json({ orders: results });
+    return res.json({ orders });
   } catch (err) {
     return next(err);
   }
@@ -74,7 +75,7 @@ router.get('/', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const parsed = checkoutSchema.safeParse(req.body);
+    const parsed = orderSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
         error: parsed.error.issues[0]?.message || 'Please complete all shipping fields.',
@@ -82,7 +83,7 @@ router.post('/', async (req, res, next) => {
     }
 
     const db = await getDb();
-    const cart = await loadUserCart(db, req.user.id);
+    const cart = await getUserCart(db, req.user.id);
     if (cart.items.length === 0) {
       return res.status(400).json({ error: 'Your cart is empty.' });
     }
@@ -90,15 +91,13 @@ router.post('/', async (req, res, next) => {
     for (const item of cart.items) {
       if (item.quantity > item.stockCount) {
         return res.status(400).json({
-          error: `Only ${item.stockCount} units of ${item.name} remain in stock.`,
+          error: `Only ${item.stockCount} left in stock for ${item.name}.`,
         });
       }
     }
 
-    const orderNumber = generateOrderNumber();
     const s = parsed.data;
-
-    const createdOrder = await db.queryOne(
+    const order = await db.queryOne(
       `INSERT INTO orders (
          order_number, user_id, status,
          subtotal_cents, shipping_cents, tax_cents, total_cents,
@@ -108,7 +107,7 @@ router.post('/', async (req, res, next) => {
        VALUES (?, ?, 'Confirmed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`,
       [
-        orderNumber,
+        makeOrderNumber(),
         req.user.id,
         cart.summary.subtotalCents,
         cart.summary.shippingCents,
@@ -123,8 +122,7 @@ router.post('/', async (req, res, next) => {
       ]
     );
 
-    const orderId = Number(createdOrder.id);
-
+    const orderId = Number(order.id);
     for (const item of cart.items) {
       await db.execute(
         `INSERT INTO order_items (
@@ -154,21 +152,21 @@ router.post('/', async (req, res, next) => {
     return res.status(201).json({
       order: {
         id: orderId,
-        orderNumber: createdOrder.order_number,
-        status: createdOrder.status,
-        subtotalCents: Number(createdOrder.subtotal_cents),
-        shippingCents: Number(createdOrder.shipping_cents),
-        taxCents: Number(createdOrder.tax_cents),
-        totalCents: Number(createdOrder.total_cents),
+        orderNumber: order.order_number,
+        status: order.status,
+        subtotalCents: Number(order.subtotal_cents),
+        shippingCents: Number(order.shipping_cents),
+        taxCents: Number(order.tax_cents),
+        totalCents: Number(order.total_cents),
         shipping: {
-          name: createdOrder.shipping_name,
-          email: createdOrder.shipping_email,
-          address: createdOrder.shipping_address,
-          city: createdOrder.shipping_city,
-          postal: createdOrder.shipping_postal,
-          country: createdOrder.shipping_country,
+          name: order.shipping_name,
+          email: order.shipping_email,
+          address: order.shipping_address,
+          city: order.shipping_city,
+          postal: order.shipping_postal,
+          country: order.shipping_country,
         },
-        createdAt: createdOrder.created_at,
+        createdAt: order.created_at,
         items: cart.items.map((item) => ({
           productId: item.productId,
           productName: item.name,
