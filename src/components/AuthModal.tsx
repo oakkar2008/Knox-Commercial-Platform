@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 import type { User } from '../types';
-import { api, readGuestCart } from '../lib/api';
+import { api, readGuestCart } from '../api/client';
 
 interface AuthModalProps {
   open: boolean;
@@ -48,19 +48,10 @@ export function AuthModal({
     try {
       const guestCart = readGuestCart();
       if (mode === 'register') {
-        const { user } = await api.register({
-          fullName,
-          email,
-          password,
-          guestCart,
-        });
+        const { user } = await api.register({ fullName, email, password, guestCart });
         onAuthenticated(user, true);
       } else {
-        const { user } = await api.login({
-          email,
-          password,
-          guestCart,
-        });
+        const { user } = await api.login({ email, password, guestCart });
         onAuthenticated(user, false);
       }
       setPassword('');
@@ -73,27 +64,25 @@ export function AuthModal({
 
   return (
     <div
-      className="overlay-backdrop"
+      className="backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Account authentication"
+      aria-label="Account sign in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-panel narrow">
-        <div className="panel-header">
+      <div className="modal modal-sm">
+        <div className="panel-head">
           <div>
-            <div className="mono" style={{ fontSize: 10.5, color: '#71717c' }}>
-              KNOX ACCOUNT ACCESS
-            </div>
+            <div className="mono panel-sub">KNOX ACCOUNT</div>
             <h2 className="panel-title">
-              {mode === 'login' ? 'Sign In to Knox' : 'Create Knox Account'}
+              {mode === 'login' ? 'Sign In' : 'Create Account'}
             </h2>
           </div>
           <button
             type="button"
-            className="icon-close-btn"
+            className="close-btn"
             onClick={onClose}
             aria-label="Close sign in dialog"
           >
@@ -133,14 +122,14 @@ export function AuthModal({
 
           {mode === 'register' && (
             <div className="form-field">
-              <label className="form-label" htmlFor="auth-fullname">
+              <label className="form-label" htmlFor="auth-name">
                 Full Name
               </label>
               <input
-                id="auth-fullname"
+                id="auth-name"
                 type="text"
                 className="form-input"
-                placeholder="Alex Mercer"
+                placeholder="Your full name"
                 required
                 minLength={2}
                 value={fullName}
@@ -157,7 +146,7 @@ export function AuthModal({
               id="auth-email"
               type="email"
               className="form-input"
-              placeholder="name@company.com"
+              placeholder="you@example.com"
               required
               autoComplete="email"
               value={email}
@@ -169,32 +158,23 @@ export function AuthModal({
             <label className="form-label" htmlFor="auth-password">
               Password
             </label>
-            <div style={{ position: 'relative' }}>
+            <div className="password-wrap">
               <input
                 id="auth-password"
                 type={showPassword ? 'text' : 'password'}
                 className="form-input"
-                style={{ width: '100%', paddingRight: 40 }}
                 placeholder={
-                  mode === 'register' ? 'Minimum 8 characters' : 'Enter your password'
+                  mode === 'register' ? 'At least 8 characters' : 'Enter password'
                 }
                 required
                 minLength={mode === 'register' ? 8 : 1}
-                autoComplete={
-                  mode === 'register' ? 'new-password' : 'current-password'
-                }
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
               <button
                 type="button"
-                className="search-clear-btn"
-                style={{
-                  position: 'absolute',
-                  right: 8,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                }}
+                className="icon-btn-plain password-toggle"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
@@ -203,12 +183,7 @@ export function AuthModal({
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={submitting}
-            style={{ width: '100%', marginTop: 4 }}
-          >
+          <button type="submit" className="btn-primary btn-full" disabled={submitting}>
             {submitting
               ? mode === 'login'
                 ? 'Signing In...'
@@ -218,15 +193,8 @@ export function AuthModal({
               : 'Create Account'}
           </button>
 
-          <p
-            style={{
-              margin: 0,
-              fontSize: 12,
-              color: '#71717c',
-              textAlign: 'center',
-            }}
-          >
-            Your cart items sync automatically to your Knox database account upon sign in.
+          <p className="auth-note">
+            Items already in your cart sync automatically when you sign in.
           </p>
         </form>
       </div>

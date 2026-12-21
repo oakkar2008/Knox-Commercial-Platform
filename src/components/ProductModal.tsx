@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Minus, Plus, ShieldCheck, Star, X } from 'lucide-react';
 import type { Product } from '../types';
-import { formatPrice } from '../lib/api';
+import { formatPrice } from '../api/client';
 
 interface ProductModalProps {
   product: Product | null;
@@ -46,7 +46,7 @@ export function ProductModal({
 
   return (
     <div
-      className="overlay-backdrop"
+      className="backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={product.name}
@@ -54,16 +54,14 @@ export function ProductModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-panel">
-        <div className="panel-header">
-          <div>
-            <span className="mono" style={{ fontSize: 11, color: '#71717c' }}>
-              {product.brand.name} · {product.sku} · {product.category}
-            </span>
-          </div>
+      <div className="modal">
+        <div className="panel-head">
+          <span className="mono panel-sub">
+            {product.brand.name} · {product.sku} · {product.category}
+          </span>
           <button
             type="button"
-            className="icon-close-btn"
+            className="close-btn"
             onClick={onClose}
             aria-label="Close product details"
           >
@@ -71,115 +69,47 @@ export function ProductModal({
           </button>
         </div>
 
-        <div className="panel-scroll">
-          <div className="product-modal-grid">
-            <div className="product-modal-media">
-              <img
-                src={product.imageUrl}
-                alt={product.name}
-                className="product-modal-img"
-              />
+        <div className="panel-body">
+          <div className="detail-grid">
+            <div className="detail-media">
+              <img src={product.imageUrl} alt={product.name} className="detail-img" />
 
-              <div
-                style={{
-                  marginTop: 20,
-                  padding: '14px 16px',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #e4e4e8',
-                  borderRadius: 8,
-                }}
-              >
-                <div
-                  className="mono"
-                  style={{
-                    fontSize: 10.5,
-                    letterSpacing: '0.08em',
-                    color: '#71717c',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Manufacturer Provenance
+              <div className="brand-info-box">
+                <div className="mono sub-heading">Brand</div>
+                <div className="brand-info-title">
+                  {product.brand.name} ({product.brand.origin})
                 </div>
-                <div
-                  style={{
-                    fontWeight: 600,
-                    fontSize: 14,
-                    marginTop: 4,
-                    color: '#111114',
-                  }}
-                >
-                  {product.brand.name} — {product.brand.origin}
-                </div>
-                <div style={{ fontSize: 12.5, color: '#4a4a54', marginTop: 3 }}>
-                  {product.brand.tagline}
-                </div>
+                <div className="brand-info-sub">{product.brand.tagline}</div>
               </div>
             </div>
 
-            <div className="product-modal-info">
+            <div className="detail-info">
               <div>
-                <h2
-                  style={{
-                    margin: 0,
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 26,
-                    lineHeight: 1.18,
-                    letterSpacing: '-0.02em',
-                  }}
-                >
-                  {product.name}
-                </h2>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 16,
-                    marginTop: 10,
-                    fontSize: 13,
-                    color: '#4a4a54',
-                  }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <h2 className="detail-title">{product.name}</h2>
+                <div className="detail-meta">
+                  <span className="rating-pill">
                     <Star size={14} fill="#111114" stroke="#111114" />
-                    <strong style={{ color: '#111114' }}>{product.rating.toFixed(1)}</strong>
-                    <span>({product.reviewCount} verified reviews)</span>
+                    <span className="rating-score">{product.rating.toFixed(1)}</span>
+                    <span>({product.reviewCount} reviews)</span>
                   </span>
-                  <span className="stock-indicator">
+                  <span className="stock-tag">
                     <span className="stock-dot" />
                     {outOfStock ? 'Out of stock' : `${product.stockCount} available`}
                   </span>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-                <span className="mono" style={{ fontSize: 28, fontWeight: 600 }}>
-                  {formatPrice(product.priceCents)}
-                </span>
+              <div className="detail-price-row">
+                <span className="mono detail-price">{formatPrice(product.priceCents)}</span>
                 {product.compareAtCents && (
-                  <span
-                    className="mono"
-                    style={{
-                      fontSize: 15,
-                      color: '#71717c',
-                      textDecoration: 'line-through',
-                    }}
-                  >
-                    {formatPrice(product.compareAtCents)}
-                  </span>
+                  <span className="price-old">{formatPrice(product.compareAtCents)}</span>
                 )}
               </div>
 
-              <p style={{ margin: 0, fontSize: 14, color: '#4a4a54', lineHeight: 1.65 }}>
-                {product.description}
-              </p>
+              <p className="detail-desc">{product.description}</p>
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                <div
-                  className="qty-stepper"
-                  style={{ width: 116, height: 46 }}
-                  aria-label="Quantity selector"
-                >
+              <div className="detail-actions">
+                <div className="qty-box qty-box-lg" aria-label="Quantity selector">
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -191,9 +121,7 @@ export function ProductModal({
                   <span>{quantity}</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setQuantity((q) => Math.min(product.stockCount, q + 1))
-                    }
+                    onClick={() => setQuantity((q) => Math.min(product.stockCount, q + 1))}
                     disabled={quantity >= product.stockCount || outOfStock}
                     aria-label="Increase quantity"
                   >
@@ -204,7 +132,6 @@ export function ProductModal({
                 <button
                   type="button"
                   className="btn-primary"
-                  style={{ flex: 1, minWidth: 160 }}
                   disabled={outOfStock}
                   onClick={handleAdd}
                 >
@@ -214,9 +141,7 @@ export function ProductModal({
                       <span>Added to Cart</span>
                     </>
                   ) : (
-                    <span>
-                      Add to Cart · {formatPrice(product.priceCents * quantity)}
-                    </span>
+                    <span>Add to Cart · {formatPrice(product.priceCents * quantity)}</span>
                   )}
                 </button>
 
@@ -231,19 +156,8 @@ export function ProductModal({
               </div>
 
               <div>
-                <div
-                  className="mono"
-                  style={{
-                    fontSize: 11,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: '#71717c',
-                    marginBottom: 8,
-                  }}
-                >
-                  Key Engineering Highlights
-                </div>
-                <ul className="highlights-list">
+                <div className="mono sub-heading">Highlights</div>
+                <ul className="highlights">
                   {product.highlights.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -251,18 +165,7 @@ export function ProductModal({
               </div>
 
               <div>
-                <div
-                  className="mono"
-                  style={{
-                    fontSize: 11,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: '#71717c',
-                    marginBottom: 8,
-                  }}
-                >
-                  Technical Specifications
-                </div>
+                <div className="mono sub-heading">Specifications</div>
                 <table className="specs-table">
                   <tbody>
                     {Object.entries(product.specs).map(([key, value]) => (
@@ -275,19 +178,9 @@ export function ProductModal({
                 </table>
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: 12.5,
-                  color: '#4a4a54',
-                }}
-              >
+              <div className="warranty-note">
                 <ShieldCheck size={16} />
-                <span>
-                  Factory-sealed unit inspected before dispatch. 30-day return window.
-                </span>
+                <span>Ships factory sealed with a 30-day return window.</span>
               </div>
             </div>
           </div>

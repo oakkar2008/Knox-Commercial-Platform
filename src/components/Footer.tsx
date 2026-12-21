@@ -15,78 +15,66 @@ export function Footer({
 }: FooterProps) {
   return (
     <>
-      <section id="standards" className="section-block">
+      <section id="about" className="section">
         <div className="container">
-          <div className="section-header">
+          <div className="section-head">
             <div>
-              <div className="eyebrow-tag">
-                <span className="eyebrow-rule" />
-                <span>The Knox Standard</span>
+              <div className="section-label">
+                <span className="section-label-line" />
+                <span>Why Knox</span>
               </div>
-              <h2 className="section-title">Built for Professionals &amp; Builders</h2>
+              <h2 className="section-title">Built for Everyday Reliability</h2>
             </div>
           </div>
 
-          <div className="standards-grid">
-            <div className="standard-card">
-              <div className="standard-index">01 // AUTHENTICITY</div>
-              <h3>Direct Brand Provenance</h3>
+          <div className="info-grid">
+            <div className="info-card">
+              <div className="info-card-num">01</div>
+              <h3>Authentic Brands</h3>
               <p>
-                Every instrument on Knox is sourced directly from the engineering house
-                with verified serial numbers and full factory documentation.
+                Every item comes directly from partner hardware makers with factory
+                packaging and serial tracking.
               </p>
             </div>
-            <div className="standard-card">
-              <div className="standard-index">02 // CALIBRATION</div>
-              <h3>Bench-Tested Tolerance</h3>
+            <div className="info-card">
+              <div className="info-card-num">02</div>
+              <h3>Quality Checked</h3>
               <p>
-                Diagnostic tools, soldering stations, and studio monitors undergo strict
-                quality verification prior to dispatch.
+                Diagnostic gear, power hubs, and input tools are checked for build
+                quality before shipping out.
               </p>
             </div>
-            <div className="standard-card">
-              <div className="standard-index">03 // COVERAGE</div>
-              <h3>2-Year Direct Replacement</h3>
+            <div className="info-card">
+              <div className="info-card-num">03</div>
+              <h3>2-Year Warranty</h3>
               <p>
-                Hardware faults are replaced swiftly without third-party repair queues so
-                your studio or lab never stalls.
+                Direct replacement coverage if a hardware defect shows up during normal
+                daily use.
               </p>
             </div>
-            <div className="standard-card">
-              <div className="standard-index">04 // LOGISTICS</div>
-              <h3>Global Insured Dispatch</h3>
+            <div className="info-card">
+              <div className="info-card-num">04</div>
+              <h3>Fast Delivery</h3>
               <p>
-                Orders ship within 48 hours in high-density protective packaging with
-                complimentary insured shipping above $250.
+                Orders ship within 48 hours with free shipping included on orders over
+                $250.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      <footer className="site-footer">
+      <footer className="footer">
         <div className="container">
           <div className="footer-grid">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className="brand-monogram" style={{ width: 30, height: 30, fontSize: 16 }}>
-                  K
-                </span>
-                <span className="knox-wordmark" style={{ fontSize: 20 }}>
-                  KNOX
-                </span>
+              <div className="footer-brand-row">
+                <span className="logo-mark logo-mark-sm">K</span>
+                <span className="knox-logo knox-logo-sm">KNOX</span>
               </div>
-              <p
-                style={{
-                  marginTop: 14,
-                  fontSize: 13.5,
-                  color: '#4a4a54',
-                  maxWidth: '38ch',
-                  lineHeight: 1.6,
-                }}
-              >
-                Commercial storefront for precision tech tools, studio hardware, and
-                engineered workstation accessories from independent global brands.
+              <p className="footer-about">
+                Online storefront for tech tools, keyboards, power hubs, audio hardware,
+                and bench instruments.
               </p>
             </div>
 
@@ -99,7 +87,7 @@ export function Footer({
                     className="footer-link"
                     onClick={() => onSelectCategory('All')}
                   >
-                    All Tech Tools
+                    All Products
                   </button>
                 </li>
                 {categories.map((cat) => (
@@ -126,7 +114,7 @@ export function Footer({
                       className="footer-link"
                       onClick={() => onSelectBrand(brand.slug)}
                     >
-                      {brand.name} ({brand.origin.split(',')[0]})
+                      {brand.name}
                     </button>
                   </li>
                 ))}
@@ -134,27 +122,19 @@ export function Footer({
             </div>
 
             <div>
-              <h3 className="footer-heading">Client Support</h3>
+              <h3 className="footer-heading">Support</h3>
               <ul className="footer-list">
-                <li style={{ fontSize: 13.5, color: '#4a4a54' }}>
-                  support@knox-hardware.com
-                </li>
-                <li style={{ fontSize: 13.5, color: '#4a4a54' }}>
-                  Mon – Fri · 09:00 – 18:00 UTC
-                </li>
-                <li style={{ fontSize: 13.5, color: '#4a4a54' }}>
-                  30-Day Hardware Return Policy
-                </li>
-                <li style={{ fontSize: 13.5, color: '#4a4a54' }}>
-                  Enterprise Volume Inquiries
-                </li>
+                <li className="footer-text">support@knox-store.com</li>
+                <li className="footer-text">Mon - Fri, 9:00 AM - 6:00 PM</li>
+                <li className="footer-text">30-Day Return Policy</li>
+                <li className="footer-text">2-Year Warranty Coverage</li>
               </ul>
             </div>
           </div>
 
           <div className="footer-bottom">
-            <span>&copy; {new Date().getFullYear()} KNOX Commercial Hardware. All rights reserved.</span>
-            <span className="mono">PRECISION TOOLS · CURATED BRANDS · WORLDWIDE DISPATCH</span>
+            <span>&copy; {new Date().getFullYear()} Knox. All rights reserved.</span>
+            <span className="mono">KNOX TECH TOOLS STORE</span>
           </div>
         </div>
       </footer>

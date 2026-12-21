@@ -10,14 +10,14 @@ import type {
 import {
   FREE_SHIPPING_THRESHOLD_CENTS,
   api,
-  buildGuestCartResponse,
+  buildGuestCart,
   clearGuestCart,
   readGuestCart,
   writeGuestCart,
-} from './lib/api';
+} from './api/client';
 import { Header } from './components/Header';
-import { HeroSection } from './components/HeroSection';
-import { BrandsStrip } from './components/BrandsStrip';
+import { Hero } from './components/Hero';
+import { BrandList } from './components/BrandList';
 import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
 import { CartDrawer } from './components/CartDrawer';
@@ -42,7 +42,7 @@ export function App() {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategorySummary[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -53,63 +53,58 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<CartResponse>(EMPTY_CART);
 
-  const [inspectedProduct, setInspectedProduct] = useState<Product | null>(null);
+  const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [accountOpen, setAccountOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
     window.setTimeout(() => {
-      setToast((current) => (current === message ? null : current));
-    }, 2800);
+      setToast((prev) => (prev === message ? null : prev));
+    }, 2600);
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchQuery.trim());
-    }, 180);
-    return () => window.clearTimeout(timer);
+    const id = window.setTimeout(() => setDebouncedQuery(searchQuery.trim()), 180);
+    return () => window.clearTimeout(id);
   }, [searchQuery]);
 
-  // Initial load: brands, full catalog for instant search, and user session
   useEffect(() => {
-    let active = true;
+    let mounted = true;
     Promise.all([api.getBrands(), api.getProducts(), api.getMe()])
       .then(([brandsRes, productsRes, meRes]) => {
-        if (!active) return;
+        if (!mounted) return;
         setBrands(brandsRes.brands);
         setAllProducts(productsRes.products);
         setProducts(productsRes.products);
         setCategories(productsRes.categories);
         setUser(meRes.user);
-        setLoadingCatalog(false);
+        setLoading(false);
 
         if (meRes.user) {
           api
             .getCart()
             .then((cartRes) => {
-              if (active) setCart(cartRes);
+              if (mounted) setCart(cartRes);
             })
             .catch(() => {});
         } else {
-          const guestEntries = readGuestCart();
-          setCart(buildGuestCartResponse(guestEntries, productsRes.products));
+          setCart(buildGuestCart(readGuestCart(), productsRes.products));
         }
       })
       .catch(() => {
-        if (active) setLoadingCatalog(false);
+        if (mounted) setLoading(false);
       });
 
     return () => {
-      active = false;
+      mounted = false;
     };
   }, []);
 
-  // Filtered product fetch from backend API
-  const fetchFilteredProducts = useCallback(async () => {
+  const loadFilteredProducts = useCallback(async () => {
     try {
       const res = await api.getProducts({
         q: debouncedQuery || undefined,
@@ -120,20 +115,20 @@ export function App() {
       setProducts(res.products);
       setCategories(res.categories);
     } catch {
-      // keep previous list if transient failure
+      // keep existing catalog on transient error
     }
   }, [debouncedQuery, selectedCategory, selectedBrand, sortBy]);
 
   useEffect(() => {
-    fetchFilteredProducts();
-  }, [fetchFilteredProducts]);
+    loadFilteredProducts();
+  }, [loadFilteredProducts]);
 
   const featuredProducts = useMemo(() => {
-    const featured = allProducts.filter((p) => p.featured);
-    return featured.length > 0 ? featured : allProducts.slice(0, 3);
+    const list = allProducts.filter((p) => p.featured);
+    return list.length > 0 ? list : allProducts.slice(0, 3);
   }, [allProducts]);
 
-  const activeBrandObj = useMemo(
+  const activeBrand = useMemo(
     () => brands.find((b) => b.slug === selectedBrand) ?? null,
     [brands, selectedBrand]
   );
@@ -142,70 +137,65 @@ export function App() {
     async (product: Product, quantity = 1) => {
       if (user) {
         try {
-          const updated = await api.addToCart(product.id, quantity);
-          setCart(updated);
+          setCart(await api.addToCart(product.id, quantity));
           showToast(`Added ${quantity} × ${product.name} to cart.`);
         } catch (err) {
-          showToast(err instanceof Error ? err.message : 'Unable to add item.');
+          showToast(err instanceof Error ? err.message : 'Could not add item.');
         }
       } else {
         const current = readGuestCart();
-        const existing = current.find((item) => item.productId === product.id);
-        const nextEntries = existing
+        const found = current.find((item) => item.productId === product.id);
+        const updated = found
           ? current.map((item) =>
               item.productId === product.id
-                ? {
-                    ...item,
-                    quantity: Math.min(product.stockCount, item.quantity + quantity),
-                  }
+                ? { ...item, quantity: Math.min(product.stockCount, item.quantity + quantity) }
                 : item
             )
           : [...current, { productId: product.id, quantity: Math.min(product.stockCount, quantity) }];
-        writeGuestCart(nextEntries);
-        setCart(buildGuestCartResponse(nextEntries, allProducts));
+
+        writeGuestCart(updated);
+        setCart(buildGuestCart(updated, allProducts));
         showToast(`Added ${quantity} × ${product.name} to cart.`);
       }
     },
     [user, allProducts, showToast]
   );
 
-  const handleUpdateCartQuantity = useCallback(
+  const handleUpdateQty = useCallback(
     async (productId: number, quantity: number) => {
       if (user) {
         try {
-          const updated = await api.updateCartItem(productId, quantity);
-          setCart(updated);
+          setCart(await api.updateCartItem(productId, quantity));
         } catch (err) {
-          showToast(err instanceof Error ? err.message : 'Unable to update cart.');
+          showToast(err instanceof Error ? err.message : 'Could not update cart.');
         }
       } else {
         const current = readGuestCart();
-        const nextEntries =
+        const updated =
           quantity <= 0
             ? current.filter((item) => item.productId !== productId)
             : current.map((item) =>
                 item.productId === productId ? { ...item, quantity } : item
               );
-        writeGuestCart(nextEntries);
-        setCart(buildGuestCartResponse(nextEntries, allProducts));
+        writeGuestCart(updated);
+        setCart(buildGuestCart(updated, allProducts));
       }
     },
     [user, allProducts, showToast]
   );
 
-  const handleRemoveCartItem = useCallback(
+  const handleRemoveItem = useCallback(
     async (productId: number) => {
       if (user) {
         try {
-          const updated = await api.removeCartItem(productId);
-          setCart(updated);
+          setCart(await api.removeCartItem(productId));
         } catch {
           // ignore
         }
       } else {
-        const nextEntries = readGuestCart().filter((item) => item.productId !== productId);
-        writeGuestCart(nextEntries);
-        setCart(buildGuestCartResponse(nextEntries, allProducts));
+        const updated = readGuestCart().filter((item) => item.productId !== productId);
+        writeGuestCart(updated);
+        setCart(buildGuestCart(updated, allProducts));
       }
     },
     [user, allProducts]
@@ -214,8 +204,7 @@ export function App() {
   const handleClearCart = useCallback(async () => {
     if (user) {
       try {
-        const updated = await api.clearCart();
-        setCart(updated);
+        setCart(await api.clearCart());
       } catch {
         // ignore
       }
@@ -228,27 +217,26 @@ export function App() {
   const handleBuyNow = useCallback(
     async (product: Product, quantity: number) => {
       await handleAddToCart(product, quantity);
-      setInspectedProduct(null);
+      setActiveProduct(null);
       setCartOpen(true);
     },
     [handleAddToCart]
   );
 
-  const handleAuthenticated = useCallback(
-    async (authenticatedUser: User, isNewAccount: boolean) => {
-      setUser(authenticatedUser);
+  const handleAuthSuccess = useCallback(
+    async (signedInUser: User, isNewAccount: boolean) => {
+      setUser(signedInUser);
       clearGuestCart();
       setAuthOpen(false);
       try {
-        const syncedCart = await api.getCart();
-        setCart(syncedCart);
+        setCart(await api.getCart());
       } catch {
         // ignore
       }
       showToast(
         isNewAccount
-          ? `Welcome to Knox, ${authenticatedUser.fullName.split(' ')[0]}.`
-          : `Signed in as ${authenticatedUser.fullName}.`
+          ? `Welcome to Knox, ${signedInUser.fullName.split(' ')[0]}.`
+          : `Signed in as ${signedInUser.fullName}.`
       );
     },
     [showToast]
@@ -259,29 +247,28 @@ export function App() {
     setUser(null);
     setAccountOpen(false);
     setCart(EMPTY_CART);
-    showToast('You have been signed out.');
+    showToast('Signed out.');
   }, [showToast]);
 
-  const handleOrderCompleted = useCallback(
+  const handleOrderDone = useCallback(
     async (_order: Order) => {
       setCart(EMPTY_CART);
-      // Refresh catalog stock counts after order placement
       try {
-        const [fullRes] = await Promise.all([api.getProducts(), fetchFilteredProducts()]);
+        const [fullRes] = await Promise.all([api.getProducts(), loadFilteredProducts()]);
         setAllProducts(fullRes.products);
       } catch {
         // ignore
       }
-      showToast('Order confirmed and saved to your Knox account.');
+      showToast('Order placed successfully.');
     },
-    [fetchFilteredProducts, showToast]
+    [loadFilteredProducts, showToast]
   );
 
   const scrollToCatalog = useCallback(() => {
     document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
-  const handleResetFilters = useCallback(() => {
+  const resetFilters = useCallback(() => {
     setSearchQuery('');
     setDebouncedQuery('');
     setSelectedCategory('All');
@@ -289,7 +276,7 @@ export function App() {
     setSortBy('featured');
   }, []);
 
-  const hasActiveFilters =
+  const hasFilters =
     Boolean(debouncedQuery) || selectedCategory !== 'All' || selectedBrand !== 'all';
 
   return (
@@ -297,16 +284,16 @@ export function App() {
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onSearchSubmit={() => scrollToCatalog()}
+        onSearchSubmit={scrollToCatalog}
         allProducts={allProducts}
-        onSelectProduct={(product) => setInspectedProduct(product)}
+        onSelectProduct={setActiveProduct}
         onResetHome={() => {
-          handleResetFilters();
+          resetFilters();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         user={user}
         onOpenAuth={() => {
-          setAuthInitialMode('login');
+          setAuthMode('login');
           setAuthOpen(true);
         }}
         onOpenAccount={() => setAccountOpen(true)}
@@ -315,15 +302,15 @@ export function App() {
       />
 
       <main>
-        <HeroSection
+        <Hero
           featuredProducts={featuredProducts}
-          onInspectProduct={(product) => setInspectedProduct(product)}
+          onInspectProduct={setActiveProduct}
           onQuickAdd={(product) => handleAddToCart(product, 1)}
           brandCount={brands.length || 6}
           productCount={allProducts.length || 12}
         />
 
-        <BrandsStrip
+        <BrandList
           brands={brands}
           selectedBrand={selectedBrand}
           onSelectBrand={(slug) => {
@@ -332,30 +319,29 @@ export function App() {
           }}
         />
 
-        <section id="catalog" className="section-block bg-canvas">
+        <section id="catalog" className="section section-grey">
           <div className="container">
-            <div className="section-header">
+            <div className="section-head">
               <div>
-                <div className="eyebrow-tag">
-                  <span className="eyebrow-rule" />
-                  <span>Full Hardware Index</span>
+                <div className="section-label">
+                  <span className="section-label-line" />
+                  <span>Catalog</span>
                 </div>
-                <h2 className="section-title">Tech Tools &amp; Instruments</h2>
-                <p className="section-subtitle">
-                  Showing <strong className="mono">{products.length}</strong> curated{' '}
-                  {products.length === 1 ? 'product' : 'products'} across verified global
-                  brands.
+                <h2 className="section-title">All Tech Tools</h2>
+                <p className="section-desc">
+                  Showing <strong className="mono">{products.length}</strong>{' '}
+                  {products.length === 1 ? 'product' : 'products'}.
                 </p>
               </div>
             </div>
 
-            <div className="catalog-toolbar">
-              <div className="category-pills" role="tablist" aria-label="Product categories">
+            <div className="toolbar">
+              <div className="category-tabs" role="tablist" aria-label="Categories">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={selectedCategory === 'All'}
-                  className={`filter-pill${selectedCategory === 'All' ? ' active' : ''}`}
+                  className={`tab-btn${selectedCategory === 'All' ? ' active' : ''}`}
                   onClick={() => setSelectedCategory('All')}
                 >
                   All Tools
@@ -366,7 +352,7 @@ export function App() {
                     type="button"
                     role="tab"
                     aria-selected={selectedCategory === cat.name}
-                    className={`filter-pill${selectedCategory === cat.name ? ' active' : ''}`}
+                    className={`tab-btn${selectedCategory === cat.name ? ' active' : ''}`}
                     onClick={() => setSelectedCategory(cat.name)}
                   >
                     {cat.name}
@@ -374,9 +360,9 @@ export function App() {
                 ))}
               </div>
 
-              <div className="catalog-right-controls">
+              <div className="toolbar-selects">
                 <select
-                  className="control-select"
+                  className="select-input"
                   value={selectedBrand}
                   onChange={(e) => setSelectedBrand(e.target.value)}
                   aria-label="Filter by brand"
@@ -390,7 +376,7 @@ export function App() {
                 </select>
 
                 <select
-                  className="control-select"
+                  className="select-input"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   aria-label="Sort products"
@@ -399,101 +385,66 @@ export function App() {
                   <option value="price_asc">Price: Low to High</option>
                   <option value="price_desc">Price: High to Low</option>
                   <option value="rating">Highest Rated</option>
-                  <option value="newest">Newest Arrivals</option>
+                  <option value="newest">Newest</option>
                 </select>
               </div>
             </div>
 
-            {activeBrandObj && (
-              <div className="active-brand-banner">
+            {activeBrand && (
+              <div className="brand-banner">
                 <div>
-                  <div className="mono" style={{ fontSize: 11, color: '#71717c' }}>
-                    CURATED BRAND · {activeBrandObj.origin} · EST.{' '}
-                    {activeBrandObj.foundedYear}
+                  <div className="mono brand-banner-meta">
+                    {activeBrand.origin} · Est. {activeBrand.foundedYear}
                   </div>
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-brand)',
-                      fontSize: 20,
-                      fontWeight: 800,
-                      letterSpacing: '0.08em',
-                      marginTop: 2,
-                    }}
-                  >
-                    {activeBrandObj.name}
-                  </div>
-                  <div style={{ fontSize: 13.5, color: '#4a4a54', marginTop: 2 }}>
-                    {activeBrandObj.tagline}
-                  </div>
+                  <div className="brand-banner-name">{activeBrand.name}</div>
+                  <div className="brand-banner-tagline">{activeBrand.tagline}</div>
                 </div>
                 <button
                   type="button"
-                  className="btn-secondary"
-                  style={{ height: 36, padding: '0 14px', fontSize: 12.5 }}
+                  className="btn-secondary btn-sm"
                   onClick={() => setSelectedBrand('all')}
                 >
-                  Clear Brand Filter
+                  Clear Brand
                 </button>
               </div>
             )}
 
-            {hasActiveFilters && (
-              <div className="active-filters-bar">
+            {hasFilters && (
+              <div className="active-filters">
                 <div>
-                  Active filters:
+                  Filters:
                   {debouncedQuery && (
-                    <strong style={{ marginLeft: 8 }}>
+                    <strong className="active-filter-tag">
                       Search: &ldquo;{debouncedQuery}&rdquo;
                     </strong>
                   )}
                   {selectedCategory !== 'All' && (
-                    <strong style={{ marginLeft: 8 }}>
+                    <strong className="active-filter-tag">
                       Category: {selectedCategory}
                     </strong>
                   )}
-                  {activeBrandObj && (
-                    <strong style={{ marginLeft: 8 }}>
-                      Brand: {activeBrandObj.name}
+                  {activeBrand && (
+                    <strong className="active-filter-tag">
+                      Brand: {activeBrand.name}
                     </strong>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="footer-link"
-                  style={{ fontWeight: 600, color: '#111114' }}
-                  onClick={handleResetFilters}
-                >
-                  Reset All Filters
+                <button type="button" className="reset-link" onClick={resetFilters}>
+                  Reset Filters
                 </button>
               </div>
             )}
 
-            {loadingCatalog ? (
-              <div className="empty-catalog">
-                <div className="mono" style={{ fontSize: 13, color: '#71717c' }}>
-                  Loading Knox catalog...
-                </div>
+            {loading ? (
+              <div className="empty-box">
+                <div className="mono">Loading products...</div>
               </div>
             ) : products.length === 0 ? (
-              <div className="empty-catalog">
-                <h3
-                  style={{
-                    margin: '0 0 8px',
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 20,
-                  }}
-                >
-                  No matching tech tools found
-                </h3>
-                <p style={{ margin: '0 0 18px', fontSize: 14, color: '#71717c' }}>
-                  Try adjusting your search keywords, brand, or category filter.
-                </p>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={handleResetFilters}
-                >
-                  View Entire Catalog
+              <div className="empty-box">
+                <h3>No matching products</h3>
+                <p>Try a different search keyword or reset your filters.</p>
+                <button type="button" className="btn-primary" onClick={resetFilters}>
+                  View All Products
                 </button>
               </div>
             ) : (
@@ -502,7 +453,7 @@ export function App() {
                   <ProductCard
                     key={product.id}
                     product={product}
-                    onInspect={(p) => setInspectedProduct(p)}
+                    onInspect={setActiveProduct}
                     onAddToCart={handleAddToCart}
                   />
                 ))}
@@ -526,8 +477,8 @@ export function App() {
       />
 
       <ProductModal
-        product={inspectedProduct}
-        onClose={() => setInspectedProduct(null)}
+        product={activeProduct}
+        onClose={() => setActiveProduct(null)}
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}
       />
@@ -537,23 +488,23 @@ export function App() {
         onClose={() => setCartOpen(false)}
         cart={cart}
         user={user}
-        onUpdateQuantity={handleUpdateCartQuantity}
-        onRemoveItem={handleRemoveCartItem}
+        onUpdateQuantity={handleUpdateQty}
+        onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
         onRequireAuth={() => {
           setCartOpen(false);
-          setAuthInitialMode('register');
+          setAuthMode('register');
           setAuthOpen(true);
         }}
-        onOrderCompleted={handleOrderCompleted}
+        onOrderCompleted={handleOrderDone}
         onOpenAccountOrders={() => setAccountOpen(true)}
       />
 
       <AuthModal
         open={authOpen}
-        initialMode={authInitialMode}
+        initialMode={authMode}
         onClose={() => setAuthOpen(false)}
-        onAuthenticated={handleAuthenticated}
+        onAuthenticated={handleAuthSuccess}
       />
 
       <AccountModal
@@ -561,11 +512,11 @@ export function App() {
         user={user}
         onClose={() => setAccountOpen(false)}
         onLogout={handleLogout}
-        onProfileUpdated={(updated) => setUser(updated)}
+        onProfileUpdated={setUser}
       />
 
       {toast && (
-        <div className="toast-bar" role="status" aria-live="polite">
+        <div className="toast" role="status" aria-live="polite">
           {toast}
         </div>
       )}

@@ -11,6 +11,13 @@ export const FREE_SHIPPING_THRESHOLD_CENTS = 25000;
 export const STANDARD_SHIPPING_CENTS = 1500;
 export const TAX_RATE = 0.08;
 
+const GUEST_CART_KEY = 'knox_cart_v1';
+
+export interface GuestCartItem {
+  productId: number;
+  quantity: number;
+}
+
 export function formatPrice(cents: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -29,8 +36,8 @@ export function formatPriceExact(cents: number): string {
   }).format(cents / 100);
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
+async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const res = await fetch(url, {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
@@ -39,15 +46,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...options,
   });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data as T;
 }
 
 export const api = {
-  getBrands: () => request<{ brands: Brand[] }>('/api/brands'),
+  getBrands: () => fetchJson<{ brands: Brand[] }>('/api/brands'),
 
   getProducts: (params: {
     q?: string;
@@ -63,25 +70,22 @@ export const api = {
     if (params.sort) query.set('sort', params.sort);
     if (params.featured) query.set('featured', 'true');
     const qs = query.toString();
-    return request<{
+    return fetchJson<{
       products: Product[];
       total: number;
       categories: CategorySummary[];
     }>(`/api/products${qs ? `?${qs}` : ''}`);
   },
 
-  getProductBySlug: (slug: string) =>
-    request<{ product: Product; related: Product[] }>(`/api/products/${encodeURIComponent(slug)}`),
-
-  getMe: () => request<{ user: User | null }>('/api/auth/me'),
+  getMe: () => fetchJson<{ user: User | null }>('/api/auth/me'),
 
   register: (payload: {
     fullName: string;
     email: string;
     password: string;
-    guestCart?: { productId: number; quantity: number }[];
+    guestCart?: GuestCartItem[];
   }) =>
-    request<{ user: User }>('/api/auth/register', {
+    fetchJson<{ user: User }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -89,49 +93,41 @@ export const api = {
   login: (payload: {
     email: string;
     password: string;
-    guestCart?: { productId: number; quantity: number }[];
+    guestCart?: GuestCartItem[];
   }) =>
-    request<{ user: User }>('/api/auth/login', {
+    fetchJson<{ user: User }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
-  logout: () =>
-    request<{ ok: boolean }>('/api/auth/logout', {
-      method: 'POST',
-    }),
+  logout: () => fetchJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
 
   updateProfile: (fullName: string) =>
-    request<{ user: User }>('/api/auth/profile', {
+    fetchJson<{ user: User }>('/api/auth/profile', {
       method: 'PATCH',
       body: JSON.stringify({ fullName }),
     }),
 
-  getCart: () => request<CartResponse>('/api/cart'),
+  getCart: () => fetchJson<CartResponse>('/api/cart'),
 
   addToCart: (productId: number, quantity: number) =>
-    request<CartResponse>('/api/cart', {
+    fetchJson<CartResponse>('/api/cart', {
       method: 'POST',
       body: JSON.stringify({ productId, quantity }),
     }),
 
   updateCartItem: (productId: number, quantity: number) =>
-    request<CartResponse>(`/api/cart/${productId}`, {
+    fetchJson<CartResponse>(`/api/cart/${productId}`, {
       method: 'PATCH',
       body: JSON.stringify({ quantity }),
     }),
 
   removeCartItem: (productId: number) =>
-    request<CartResponse>(`/api/cart/${productId}`, {
-      method: 'DELETE',
-    }),
+    fetchJson<CartResponse>(`/api/cart/${productId}`, { method: 'DELETE' }),
 
-  clearCart: () =>
-    request<CartResponse>('/api/cart', {
-      method: 'DELETE',
-    }),
+  clearCart: () => fetchJson<CartResponse>('/api/cart', { method: 'DELETE' }),
 
-  getOrders: () => request<{ orders: Order[] }>('/api/orders'),
+  getOrders: () => fetchJson<{ orders: Order[] }>('/api/orders'),
 
   createOrder: (payload: {
     shippingName: string;
@@ -141,33 +137,20 @@ export const api = {
     shippingPostal: string;
     shippingCountry: string;
   }) =>
-    request<{ order: Order }>('/api/orders', {
+    fetchJson<{ order: Order }>('/api/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 };
 
-const GUEST_CART_KEY = 'knox_guest_cart_v1';
-
-export interface GuestCartEntry {
-  productId: number;
-  quantity: number;
-}
-
-export function readGuestCart(): GuestCartEntry[] {
+export function readGuestCart(): GuestCartItem[] {
   try {
     const raw = localStorage.getItem(GUEST_CART_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .filter(
-        (item) =>
-          item &&
-          Number.isInteger(Number(item.productId)) &&
-          Number.isInteger(Number(item.quantity)) &&
-          Number(item.quantity) > 0
-      )
+      .filter((item) => Number.isInteger(Number(item?.productId)) && Number(item?.quantity) > 0)
       .map((item) => ({
         productId: Number(item.productId),
         quantity: Number(item.quantity),
@@ -177,11 +160,11 @@ export function readGuestCart(): GuestCartEntry[] {
   }
 }
 
-export function writeGuestCart(entries: GuestCartEntry[]): void {
+export function writeGuestCart(items: GuestCartItem[]): void {
   try {
-    localStorage.setItem(GUEST_CART_KEY, JSON.stringify(entries));
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
   } catch {
-    // ignore storage quota failures
+    // ignore storage errors
   }
 }
 
@@ -193,11 +176,8 @@ export function clearGuestCart(): void {
   }
 }
 
-export function buildGuestCartResponse(
-  entries: GuestCartEntry[],
-  allProducts: Product[]
-): CartResponse {
-  const byId = new Map(allProducts.map((p) => [p.id, p]));
+export function buildGuestCart(entries: GuestCartItem[], products: Product[]): CartResponse {
+  const byId = new Map(products.map((p) => [p.id, p]));
   const items = entries
     .map((entry) => {
       const product = byId.get(entry.productId);
@@ -227,7 +207,6 @@ export function buildGuestCartResponse(
       ? 0
       : STANDARD_SHIPPING_CENTS;
   const taxCents = Math.round(subtotalCents * TAX_RATE);
-  const totalCents = subtotalCents + shippingCents + taxCents;
 
   return {
     items,
@@ -237,7 +216,7 @@ export function buildGuestCartResponse(
       shippingCents,
       freeShippingThresholdCents: FREE_SHIPPING_THRESHOLD_CENTS,
       taxCents,
-      totalCents,
+      totalCents: subtotalCents + shippingCents + taxCents,
     },
   };
 }

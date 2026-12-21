@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LogOut, Package, X } from 'lucide-react';
 import type { Order, User } from '../types';
-import { api, formatPrice, formatPriceExact } from '../lib/api';
+import { api, formatPrice, formatPriceExact } from '../api/client';
 
 interface AccountModalProps {
   open: boolean;
@@ -19,21 +19,21 @@ export function AccountModal({
   onProfileUpdated,
 }: AccountModalProps) {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [fullName, setFullName] = useState('');
-  const [savingName, setSavingName] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !user) return;
     setFullName(user.fullName);
-    setStatusMessage(null);
-    setLoadingOrders(true);
+    setMessage(null);
+    setLoading(true);
     api
       .getOrders()
       .then((res) => setOrders(res.orders))
       .catch(() => setOrders([]))
-      .finally(() => setLoadingOrders(false));
+      .finally(() => setLoading(false));
   }, [open, user]);
 
   useEffect(() => {
@@ -50,22 +50,22 @@ export function AccountModal({
   async function handleSaveName(e: React.FormEvent) {
     e.preventDefault();
     if (!fullName.trim() || fullName.trim() === user?.fullName) return;
-    setSavingName(true);
-    setStatusMessage(null);
+    setSaving(true);
+    setMessage(null);
     try {
       const { user: updated } = await api.updateProfile(fullName.trim());
       onProfileUpdated(updated);
-      setStatusMessage('Profile name updated.');
+      setMessage('Profile updated.');
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Update failed.');
+      setMessage(err instanceof Error ? err.message : 'Update failed.');
     } finally {
-      setSavingName(false);
+      setSaving(false);
     }
   }
 
   return (
     <div
-      className="overlay-backdrop"
+      className="backdrop"
       role="dialog"
       aria-modal="true"
       aria-label="Account and order history"
@@ -73,147 +73,65 @@ export function AccountModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-panel medium">
-        <div className="panel-header">
+      <div className="modal modal-md">
+        <div className="panel-head">
           <div>
-            <div className="mono" style={{ fontSize: 10.5, color: '#71717c' }}>
-              MEMBER ACCOUNT · {user.email}
-            </div>
+            <div className="mono panel-sub">{user.email}</div>
             <h2 className="panel-title">{user.fullName}</h2>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ height: 34, padding: '0 12px', fontSize: 12.5 }}
-              onClick={onLogout}
-            >
+          <div className="panel-head-actions">
+            <button type="button" className="btn-secondary btn-sm" onClick={onLogout}>
               <LogOut size={14} />
               <span>Sign Out</span>
             </button>
             <button
               type="button"
-              className="icon-close-btn"
+              className="close-btn"
               onClick={onClose}
-              aria-label="Close account window"
+              aria-label="Close account modal"
             >
               <X size={18} />
             </button>
           </div>
         </div>
 
-        <div className="panel-scroll" style={{ padding: 22 }}>
-          <form
-            onSubmit={handleSaveName}
-            style={{
-              padding: 16,
-              backgroundColor: '#f7f7f8',
-              border: '1px solid #e4e4e8',
-              borderRadius: 10,
-              marginBottom: 24,
-            }}
-          >
-            <div
-              className="mono"
-              style={{
-                fontSize: 11,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                color: '#71717c',
-                marginBottom: 10,
-              }}
-            >
-              Account Profile
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="panel-body panel-body-padded">
+          <form onSubmit={handleSaveName} className="profile-card">
+            <div className="mono sub-heading">Profile</div>
+            <div className="profile-row">
               <input
                 type="text"
                 className="form-input"
-                style={{ flex: 1, minWidth: 200 }}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 aria-label="Full name"
               />
-              <button
-                type="submit"
-                className="btn-primary"
-                style={{ height: 42 }}
-                disabled={savingName}
-              >
-                {savingName ? 'Saving...' : 'Update Name'}
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving ? 'Saving...' : 'Update Name'}
               </button>
             </div>
-            {statusMessage && (
-              <div style={{ fontSize: 12.5, color: '#4a4a54', marginTop: 8 }}>
-                {statusMessage}
-              </div>
-            )}
+            {message && <div className="profile-status">{message}</div>}
           </form>
 
           <div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 14,
-              }}
-            >
-              <div
-                className="mono"
-                style={{
-                  fontSize: 11,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                  color: '#71717c',
-                }}
-              >
-                Order History ({orders.length})
-              </div>
-            </div>
+            <div className="mono sub-heading">Order History ({orders.length})</div>
 
-            {loadingOrders ? (
-              <div style={{ padding: '24px 0', color: '#71717c', fontSize: 13.5 }}>
-                Loading your orders...
-              </div>
+            {loading ? (
+              <div className="profile-status">Loading orders...</div>
             ) : orders.length === 0 ? (
-              <div
-                style={{
-                  padding: '36px 20px',
-                  border: '1px solid #e4e4e8',
-                  borderRadius: 10,
-                  textAlign: 'center',
-                  color: '#71717c',
-                }}
-              >
-                <Package
-                  size={28}
-                  strokeWidth={1.5}
-                  style={{ margin: '0 auto 10px', color: '#a0a0ab' }}
-                />
-                <div style={{ fontWeight: 600, color: '#111114', marginBottom: 4 }}>
-                  No orders placed yet
-                </div>
-                <div style={{ fontSize: 13 }}>
-                  Completed orders will appear here with full itemized receipts.
-                </div>
+              <div className="orders-empty">
+                <Package size={28} strokeWidth={1.5} className="cart-empty-icon" />
+                <div className="cart-empty-title">No orders yet</div>
+                <div>Your completed orders will appear here.</div>
               </div>
             ) : (
               orders.map((order) => (
                 <div key={order.id} className="order-card">
-                  <div className="order-card-head">
+                  <div className="order-head">
                     <div>
-                      <span className="mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
-                        {order.orderNumber}
-                      </span>
-                      <span
-                        style={{
-                          marginLeft: 12,
-                          fontSize: 12,
-                          color: '#71717c',
-                        }}
-                      >
+                      <span className="mono">{order.orderNumber}</span>
+                      <span className="order-date">
                         {new Date(order.createdAt).toLocaleDateString('en-US', {
                           year: 'numeric',
                           month: 'short',
@@ -221,59 +139,32 @@ export function AccountModal({
                         })}
                       </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className="mono" style={{ fontSize: 13.5, fontWeight: 600 }}>
-                        {formatPriceExact(order.totalCents)}
-                      </span>
-                      <span className="order-status-badge">{order.status}</span>
+                    <div className="panel-head-actions">
+                      <span className="mono">{formatPriceExact(order.totalCents)}</span>
+                      <span className="order-status">{order.status}</span>
                     </div>
                   </div>
 
-                  <div style={{ padding: 14 }}>
+                  <div className="order-body">
                     {order.items.map((item) => (
-                      <div
-                        key={`${order.id}-${item.productId}`}
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: '48px 1fr auto',
-                          alignItems: 'center',
-                          gap: 12,
-                          padding: '6px 0',
-                        }}
-                      >
+                      <div key={`${order.id}-${item.productId}`} className="order-item-row">
                         <img
                           src={item.productImage}
                           alt={item.productName}
-                          style={{
-                            width: 48,
-                            height: 36,
-                            objectFit: 'cover',
-                            borderRadius: 4,
-                            backgroundColor: '#ececef',
-                          }}
+                          className="order-item-img"
                         />
                         <div>
-                          <div style={{ fontSize: 13.5, fontWeight: 600 }}>
-                            {item.productName}
-                          </div>
-                          <div className="mono" style={{ fontSize: 11, color: '#71717c' }}>
+                          <div className="cart-row-name">{item.productName}</div>
+                          <div className="mono panel-sub">
                             Qty {item.quantity} × {formatPrice(item.unitPriceCents)}
                           </div>
                         </div>
-                        <div className="mono" style={{ fontSize: 13, fontWeight: 600 }}>
+                        <div className="mono">
                           {formatPrice(item.unitPriceCents * item.quantity)}
                         </div>
                       </div>
                     ))}
-                    <div
-                      style={{
-                        marginTop: 10,
-                        paddingTop: 10,
-                        borderTop: '1px solid #f1f1f4',
-                        fontSize: 12,
-                        color: '#71717c',
-                      }}
-                    >
+                    <div className="order-ship-to">
                       Ship to: {order.shipping.name}, {order.shipping.address},{' '}
                       {order.shipping.city} {order.shipping.postal},{' '}
                       {order.shipping.country}

@@ -1,36 +1,31 @@
 import type { Brand } from '../types';
 
-interface BrandsStripProps {
+interface BrandListProps {
   brands: Brand[];
   selectedBrand: string;
-  onSelectBrand: (brandSlug: string) => void;
+  onSelectBrand: (slug: string) => void;
 }
 
-export function BrandsStrip({
-  brands,
-  selectedBrand,
-  onSelectBrand,
-}: BrandsStripProps) {
+export function BrandList({ brands, selectedBrand, onSelectBrand }: BrandListProps) {
   return (
-    <section id="brands" className="section-block">
+    <section id="brands" className="section">
       <div className="container">
-        <div className="section-header">
+        <div className="section-head">
           <div>
-            <div className="eyebrow-tag">
-              <span className="eyebrow-rule" />
-              <span>Authorized Hardware Houses</span>
+            <div className="section-label">
+              <span className="section-label-line" />
+              <span>Partner Brands</span>
             </div>
             <h2 className="section-title">Shop by Brand</h2>
-            <p className="section-subtitle">
-              Select a manufacturer to filter the Knox catalog by engineering house.
+            <p className="section-desc">
+              Pick a brand below to filter the store catalog.
             </p>
           </div>
 
           {selectedBrand !== 'all' && (
             <button
               type="button"
-              className="btn-secondary"
-              style={{ height: 38, padding: '0 14px', fontSize: 13 }}
+              className="btn-secondary btn-sm"
               onClick={() => onSelectBrand('all')}
             >
               Show All Brands
@@ -40,21 +35,21 @@ export function BrandsStrip({
 
         <div className="brands-grid">
           {brands.map((brand) => {
-            const isActive = selectedBrand === brand.slug;
+            const active = selectedBrand === brand.slug;
             return (
               <button
                 key={brand.id}
                 type="button"
-                className={`brand-card${isActive ? ' active' : ''}`}
-                onClick={() => onSelectBrand(isActive ? 'all' : brand.slug)}
+                className={`brand-card${active ? ' active' : ''}`}
+                onClick={() => onSelectBrand(active ? 'all' : brand.slug)}
               >
                 <div>
-                  <div className="brand-card-top">
+                  <div className="brand-card-head">
                     <span className="brand-card-name">{brand.name}</span>
                     <span className="brand-card-count">{brand.productCount}</span>
                   </div>
                   <div className="brand-card-origin">
-                    {brand.origin} · Est. {brand.foundedYear}
+                    {brand.origin} · {brand.foundedYear}
                   </div>
                 </div>
                 <div className="brand-card-specialty">{brand.specialty}</div>

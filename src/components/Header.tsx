@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, ShoppingBag, User as UserIcon, X } from 'lucide-react';
 import type { Product, User } from '../types';
-import { formatPrice } from '../lib/api';
+import { formatPrice } from '../api/client';
 
 interface HeaderProps {
   searchQuery: string;
@@ -38,29 +38,23 @@ export function Header({
   onOpenCart,
 }: HeaderProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const desktopSearchRef = useRef<HTMLDivElement>(null);
-  const desktopInputRef = useRef<HTMLInputElement>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    function handleOutsideClick(event: MouseEvent) {
-      if (
-        desktopSearchRef.current &&
-        !desktopSearchRef.current.contains(event.target as Node)
-      ) {
+    function handleOutsideClick(e: MouseEvent) {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
         setDropdownOpen(false);
       }
     }
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (
-        event.key === '/' &&
-        document.activeElement?.tagName !== 'INPUT' &&
-        document.activeElement?.tagName !== 'TEXTAREA'
-      ) {
-        event.preventDefault();
-        desktopInputRef.current?.focus();
+    function handleKeyDown(e: KeyboardEvent) {
+      const tag = document.activeElement?.tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        inputRef.current?.focus();
         setDropdownOpen(true);
-      } else if (event.key === 'Escape') {
+      } else if (e.key === 'Escape') {
         setDropdownOpen(false);
       }
     }
@@ -73,33 +67,33 @@ export function Header({
     };
   }, []);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const quickMatches = normalizedQuery
+  const query = searchQuery.trim().toLowerCase();
+  const suggestions = query
     ? allProducts
         .filter(
           (p) =>
-            p.name.toLowerCase().includes(normalizedQuery) ||
-            p.brand.name.toLowerCase().includes(normalizedQuery) ||
-            p.sku.toLowerCase().includes(normalizedQuery) ||
-            p.category.toLowerCase().includes(normalizedQuery) ||
-            p.shortDescription.toLowerCase().includes(normalizedQuery)
+            p.name.toLowerCase().includes(query) ||
+            p.brand.name.toLowerCase().includes(query) ||
+            p.sku.toLowerCase().includes(query) ||
+            p.category.toLowerCase().includes(query) ||
+            p.shortDescription.toLowerCase().includes(query)
         )
         .slice(0, 5)
     : [];
 
-  function handleFormSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setDropdownOpen(false);
     onSearchSubmit(searchQuery);
   }
 
-  function renderSearchField(isMobile: boolean) {
+  function renderSearch(isMobile: boolean) {
     return (
-      <div className="search-wrapper" ref={isMobile ? undefined : desktopSearchRef}>
-        <form onSubmit={handleFormSubmit} className="search-box" role="search">
+      <div className="search-wrap" ref={isMobile ? undefined : searchBoxRef}>
+        <form onSubmit={handleSubmit} className="search-box" role="search">
           <Search size={16} className="search-icon" />
           <input
-            ref={isMobile ? undefined : desktopInputRef}
+            ref={isMobile ? undefined : inputRef}
             type="search"
             className="search-input"
             value={searchQuery}
@@ -108,13 +102,13 @@ export function Header({
               onSearchChange(e.target.value);
               setDropdownOpen(true);
             }}
-            placeholder="Search tools, brands, or SKU (e.g. keyboard, GaN, ARCUS)..."
+            placeholder="Search products, brands, or SKU..."
             aria-label="Search products"
           />
           {searchQuery ? (
             <button
               type="button"
-              className="search-clear-btn"
+              className="icon-btn-plain"
               onClick={() => {
                 onSearchChange('');
                 setDropdownOpen(false);
@@ -124,49 +118,43 @@ export function Header({
               <X size={15} />
             </button>
           ) : (
-            !isMobile && <span className="search-kbd">/</span>
+            !isMobile && <span className="search-shortcut">/</span>
           )}
         </form>
 
-        {!isMobile && dropdownOpen && normalizedQuery.length > 0 && (
+        {!isMobile && dropdownOpen && query.length > 0 && (
           <div className="search-dropdown" role="listbox" aria-label="Search suggestions">
-            <div className="search-dropdown-header">
-              <span>Matching Hardware</span>
-              <span>{quickMatches.length} previewed</span>
+            <div className="search-dropdown-head">
+              <span>Results</span>
+              <span>{suggestions.length} shown</span>
             </div>
-            {quickMatches.length > 0 ? (
-              <>
-                {quickMatches.map((product) => (
-                  <button
-                    key={product.id}
-                    type="button"
-                    className="search-result-row"
-                    onClick={() => {
-                      setDropdownOpen(false);
-                      onSelectProduct(product);
-                    }}
-                  >
-                    <img
-                      src={product.imageUrl}
-                      alt={product.name}
-                      className="search-result-thumb"
-                    />
-                    <div style={{ minWidth: 0 }}>
-                      <div className="search-result-brand">
-                        {product.brand.name} · {product.sku}
-                      </div>
-                      <div className="search-result-name">{product.name}</div>
+            {suggestions.length > 0 ? (
+              suggestions.map((product) => (
+                <button
+                  key={product.id}
+                  type="button"
+                  className="search-item"
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    onSelectProduct(product);
+                  }}
+                >
+                  <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="search-item-img"
+                  />
+                  <div className="search-item-info">
+                    <div className="search-item-meta">
+                      {product.brand.name} · {product.sku}
                     </div>
-                    <div className="search-result-price">
-                      {formatPrice(product.priceCents)}
-                    </div>
-                  </button>
-                ))}
-              </>
+                    <div className="search-item-name">{product.name}</div>
+                  </div>
+                  <div className="search-item-price">{formatPrice(product.priceCents)}</div>
+                </button>
+              ))
             ) : (
-              <div className="search-empty">
-                No tech tools found matching &ldquo;{searchQuery}&rdquo;.
-              </div>
+              <div className="search-empty">No products found for &ldquo;{searchQuery}&rdquo;.</div>
             )}
           </div>
         )}
@@ -176,45 +164,40 @@ export function Header({
 
   return (
     <>
-      <div className="utility-bar">
-        <div className="container utility-bar-inner">
-          <div className="utility-items">
-            <span>Complimentary Insured Shipping Over $250</span>
-            <span className="utility-dot utility-secondary">/</span>
-            <span className="utility-secondary">2-Year Direct Hardware Warranty</span>
+      <div className="top-strip">
+        <div className="container top-strip-inner">
+          <div className="top-strip-items">
+            <span>Free shipping on orders over $250</span>
+            <span className="top-strip-sep top-strip-extra">/</span>
+            <span className="top-strip-extra">2-year hardware warranty</span>
           </div>
-          <div className="utility-bar-right">Authorized Global Tech Instrument Retailer</div>
+          <div className="top-strip-right">Tech Tools &amp; Hardware Store</div>
         </div>
       </div>
 
-      <header className="site-header">
+      <header className="header">
         <div className="container">
-          <div className="header-main">
-            <button
-              type="button"
-              className="brand-lockup"
-              onClick={onResetHome}
-              aria-label="Knox Home"
-            >
-              <span className="brand-monogram">K</span>
-              <span className="brand-text-group">
-                <span className="knox-wordmark">KNOX</span>
-                <span className="brand-sublabel">Tech Tools Archive</span>
+          <div className="header-row">
+            <button type="button" className="logo-btn" onClick={onResetHome} aria-label="Knox Home">
+              <span className="logo-mark">K</span>
+              <span className="logo-text">
+                <span className="knox-logo">KNOX</span>
+                <span className="logo-sub">Tech Tools Store</span>
               </span>
             </button>
 
-            <div className="desktop-search-slot">{renderSearchField(false)}</div>
+            <div className="desktop-search">{renderSearch(false)}</div>
 
             <div className="header-actions">
-              <nav className="header-nav-links" aria-label="Primary">
-                <a href="#catalog" className="nav-link-btn">
-                  Catalog
+              <nav className="nav-links" aria-label="Main navigation">
+                <a href="#catalog" className="nav-link">
+                  Products
                 </a>
-                <a href="#brands" className="nav-link-btn">
+                <a href="#brands" className="nav-link">
                   Brands
                 </a>
-                <a href="#standards" className="nav-link-btn">
-                  Standards
+                <a href="#about" className="nav-link">
+                  About
                 </a>
               </nav>
 
@@ -223,22 +206,20 @@ export function Header({
                   type="button"
                   className="account-btn"
                   onClick={onOpenAccount}
-                  aria-label="Account and Orders"
+                  aria-label="Account and orders"
                 >
-                  <span className="user-initials">{getInitials(user.fullName)}</span>
-                  <span className="account-label">
-                    {user.fullName.split(' ')[0]}
-                  </span>
+                  <span className="avatar-circle">{getInitials(user.fullName)}</span>
+                  <span className="account-text">{user.fullName.split(' ')[0]}</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   className="account-btn"
                   onClick={onOpenAuth}
-                  aria-label="Sign in or create account"
+                  aria-label="Sign in"
                 >
                   <UserIcon size={16} />
-                  <span className="account-label">Sign In</span>
+                  <span className="account-text">Sign In</span>
                 </button>
               )}
 
@@ -246,16 +227,16 @@ export function Header({
                 type="button"
                 className="cart-btn"
                 onClick={onOpenCart}
-                aria-label={`Shopping cart with ${cartCount} items`}
+                aria-label={`Cart with ${cartCount} items`}
               >
                 <ShoppingBag size={16} />
                 <span>Cart</span>
-                <span className="cart-count-pill">{cartCount}</span>
+                <span className="cart-badge">{cartCount}</span>
               </button>
             </div>
           </div>
 
-          <div className="mobile-search-row">{renderSearchField(true)}</div>
+          <div className="mobile-search">{renderSearch(true)}</div>
         </div>
       </header>
     </>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Minus, Plus, Star } from 'lucide-react';
 import type { Product } from '../types';
-import { formatPrice } from '../lib/api';
+import { formatPrice } from '../api/client';
 
 interface ProductCardProps {
   product: Product;
@@ -9,28 +9,24 @@ interface ProductCardProps {
   onAddToCart: (product: Product, quantity: number) => Promise<void> | void;
 }
 
-export function ProductCard({
-  product,
-  onInspect,
-  onAddToCart,
-}: ProductCardProps) {
+export function ProductCard({ product, onInspect, onAddToCart }: ProductCardProps) {
   const [quantity, setQuantity] = useState(1);
-  const [justAdded, setJustAdded] = useState(false);
+  const [added, setAdded] = useState(false);
 
   const outOfStock = product.stockCount <= 0;
 
   async function handleAdd() {
     if (outOfStock) return;
     await onAddToCart(product, quantity);
-    setJustAdded(true);
+    setAdded(true);
     setQuantity(1);
-    window.setTimeout(() => setJustAdded(false), 1400);
+    window.setTimeout(() => setAdded(false), 1400);
   }
 
   return (
     <article className="product-card">
       <div
-        className="product-image-wrap"
+        className="product-photo-box"
         onClick={() => onInspect(product)}
         role="button"
         tabIndex={0}
@@ -43,55 +39,49 @@ export function ProductCard({
       >
         <img src={product.imageUrl} alt={product.name} loading="lazy" />
         {product.badge && (
-          <span
-            className={`product-badge${
-              product.badge === 'NEW' ? ' subtle' : ''
-            }`}
-          >
+          <span className={`product-badge${product.badge === 'NEW' ? ' light' : ''}`}>
             {product.badge}
           </span>
         )}
       </div>
 
-      <div className="product-body">
-        <div className="product-meta-row">
-          <span className="product-brand-tag">{product.brand.name}</span>
+      <div className="product-content">
+        <div className="product-top-meta">
+          <span className="product-brand">{product.brand.name}</span>
           <span className="product-sku">{product.sku}</span>
         </div>
 
         <button
           type="button"
-          className="product-title-btn"
+          className="product-name-btn"
           onClick={() => onInspect(product)}
         >
           {product.name}
         </button>
 
-        <p className="product-short-desc">{product.shortDescription}</p>
+        <p className="product-summary">{product.shortDescription}</p>
 
-        <div className="product-rating-row">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <div className="product-stats-row">
+          <span className="rating-pill">
             <Star size={12} fill="#111114" stroke="#111114" />
-            <strong style={{ color: '#111114' }}>{product.rating.toFixed(1)}</strong>
+            <span className="rating-score">{product.rating.toFixed(1)}</span>
             <span>({product.reviewCount})</span>
           </span>
-          <span className="stock-indicator">
+          <span className="stock-tag">
             <span className="stock-dot" />
             {outOfStock ? 'Out of stock' : `${product.stockCount} in stock`}
           </span>
         </div>
 
         <div className="product-price-row">
-          <span className="price-current">{formatPrice(product.priceCents)}</span>
+          <span className="price-now">{formatPrice(product.priceCents)}</span>
           {product.compareAtCents && (
-            <span className="price-compare">
-              {formatPrice(product.compareAtCents)}
-            </span>
+            <span className="price-old">{formatPrice(product.compareAtCents)}</span>
           )}
         </div>
 
-        <div className="product-card-controls">
-          <div className="qty-stepper" aria-label={`Quantity for ${product.name}`}>
+        <div className="card-buy-row">
+          <div className="qty-box" aria-label={`Quantity for ${product.name}`}>
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -113,11 +103,11 @@ export function ProductCard({
 
           <button
             type="button"
-            className={`add-cart-btn${justAdded ? ' added' : ''}`}
+            className={`add-btn${added ? ' added' : ''}`}
             disabled={outOfStock}
             onClick={handleAdd}
           >
-            {justAdded ? (
+            {added ? (
               <>
                 <Check size={14} />
                 <span>Added</span>

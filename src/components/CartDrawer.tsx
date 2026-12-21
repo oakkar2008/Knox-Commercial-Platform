@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartResponse, Order, User } from '../types';
-import { api, formatPrice, formatPriceExact } from '../lib/api';
+import { api, formatPrice, formatPriceExact } from '../api/client';
 
 interface CartDrawerProps {
   open: boolean;
@@ -77,7 +77,7 @@ export function CartDrawer({
   if (!open) return null;
 
   const { items, summary } = cart;
-  const remainingForFreeShipping = Math.max(
+  const freeShippingLeft = Math.max(
     0,
     summary.freeShippingThresholdCents - summary.subtotalCents
   );
@@ -86,7 +86,7 @@ export function CartDrawer({
     Math.round((summary.subtotalCents / summary.freeShippingThresholdCents) * 100)
   );
 
-  async function handleCheckoutSubmit(e: React.FormEvent) {
+  async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
@@ -111,7 +111,7 @@ export function CartDrawer({
 
   return (
     <div
-      className="overlay-backdrop drawer-mode"
+      className="backdrop drawer"
       role="dialog"
       aria-modal="true"
       aria-label="Shopping cart"
@@ -119,31 +119,29 @@ export function CartDrawer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="drawer-panel">
-        <div className="panel-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="drawer-box">
+        <div className="panel-head">
+          <div className="panel-head-left">
             {step === 'checkout' && (
               <button
                 type="button"
-                className="icon-close-btn"
+                className="close-btn"
                 onClick={() => setStep('cart')}
                 aria-label="Back to cart"
               >
                 <ArrowLeft size={16} />
               </button>
             )}
-            <div>
-              <h2 className="panel-title">
-                {step === 'cart' && `Shopping Cart (${summary.totalItems})`}
-                {step === 'checkout' && 'Shipping & Dispatch'}
-                {step === 'confirmed' && 'Order Confirmed'}
-              </h2>
-            </div>
+            <h2 className="panel-title">
+              {step === 'cart' && `Shopping Cart (${summary.totalItems})`}
+              {step === 'checkout' && 'Shipping Details'}
+              {step === 'confirmed' && 'Order Confirmed'}
+            </h2>
           </div>
 
           <button
             type="button"
-            className="icon-close-btn"
+            className="close-btn"
             onClick={onClose}
             aria-label="Close cart"
           >
@@ -154,105 +152,49 @@ export function CartDrawer({
         {step === 'cart' && (
           <>
             {items.length > 0 && (
-              <div className="shipping-meter">
-                {remainingForFreeShipping > 0 ? (
+              <div className="shipping-bar">
+                {freeShippingLeft > 0 ? (
                   <span>
-                    Add{' '}
-                    <strong className="mono">
-                      {formatPrice(remainingForFreeShipping)}
-                    </strong>{' '}
-                    more for complimentary insured shipping.
+                    Add <strong className="mono">{formatPrice(freeShippingLeft)}</strong> more
+                    for free shipping.
                   </span>
                 ) : (
                   <span>
-                    <strong>Complimentary insured shipping</strong> unlocked on this order.
+                    <strong>Free shipping</strong> unlocked on this order.
                   </span>
                 )}
-                <div className="shipping-bar-track">
-                  <div
-                    className="shipping-bar-fill"
-                    style={{ width: `${progressPct}%` }}
-                  />
+                <div className="shipping-track">
+                  <div className="shipping-fill" style={{ width: `${progressPct}%` }} />
                 </div>
               </div>
             )}
 
-            <div className="panel-scroll">
+            <div className="panel-body">
               {items.length === 0 ? (
-                <div
-                  style={{
-                    padding: '64px 28px',
-                    textAlign: 'center',
-                    color: '#71717c',
-                  }}
-                >
-                  <ShoppingBag
-                    size={34}
-                    strokeWidth={1.5}
-                    style={{ margin: '0 auto 14px', color: '#a0a0ab' }}
-                  />
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontSize: 18,
-                      fontWeight: 600,
-                      color: '#111114',
-                      marginBottom: 6,
-                    }}
-                  >
-                    Your Knox cart is empty
-                  </div>
-                  <p style={{ margin: '0 0 20px', fontSize: 13.5 }}>
-                    Add precision tech tools from our catalog to configure your order.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={onClose}
-                  >
-                    Browse Catalog
+                <div className="cart-empty">
+                  <ShoppingBag size={34} strokeWidth={1.5} className="cart-empty-icon" />
+                  <div className="cart-empty-title">Your cart is empty</div>
+                  <p>Add tech tools from the store to start your order.</p>
+                  <button type="button" className="btn-primary" onClick={onClose}>
+                    Browse Products
                   </button>
                 </div>
               ) : (
                 <>
                   {items.map((item) => (
-                    <div key={item.productId} className="cart-item-row">
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        className="cart-item-thumb"
-                      />
+                    <div key={item.productId} className="cart-row">
+                      <img src={item.imageUrl} alt={item.name} className="cart-thumb" />
                       <div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            gap: 8,
-                            alignItems: 'flex-start',
-                          }}
-                        >
+                        <div className="cart-row-top">
                           <div>
-                            <div
-                              className="mono"
-                              style={{ fontSize: 10.5, color: '#71717c' }}
-                            >
+                            <div className="mono panel-sub">
                               {item.brandName} · {item.sku}
                             </div>
-                            <div
-                              style={{
-                                fontSize: 14,
-                                fontWeight: 600,
-                                color: '#111114',
-                                lineHeight: 1.35,
-                                marginTop: 2,
-                              }}
-                            >
-                              {item.name}
-                            </div>
+                            <div className="cart-row-name">{item.name}</div>
                           </div>
                           <button
                             type="button"
-                            className="search-clear-btn"
+                            className="icon-btn-plain"
                             onClick={() => onRemoveItem(item.productId)}
                             aria-label={`Remove ${item.name}`}
                           >
@@ -260,15 +202,8 @@ export function CartDrawer({
                           </button>
                         </div>
 
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            marginTop: 12,
-                          }}
-                        >
-                          <div className="qty-stepper" style={{ height: 32 }}>
+                        <div className="cart-row-bottom">
+                          <div className="qty-box qty-box-sm">
                             <button
                               type="button"
                               onClick={() =>
@@ -291,18 +226,10 @@ export function CartDrawer({
                             </button>
                           </div>
 
-                          <div style={{ textAlign: 'right' }}>
-                            <div
-                              className="mono"
-                              style={{ fontSize: 14, fontWeight: 600 }}
-                            >
-                              {formatPrice(item.lineTotalCents)}
-                            </div>
+                          <div className="cart-row-price">
+                            <div className="mono">{formatPrice(item.lineTotalCents)}</div>
                             {item.quantity > 1 && (
-                              <div
-                                className="mono"
-                                style={{ fontSize: 11, color: '#71717c' }}
-                              >
+                              <div className="mono panel-sub">
                                 {formatPrice(item.priceCents)} each
                               </div>
                             )}
@@ -312,14 +239,9 @@ export function CartDrawer({
                     </div>
                   ))}
 
-                  <div style={{ padding: '12px 22px', textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className="footer-link"
-                      style={{ fontSize: 12 }}
-                      onClick={onClearCart}
-                    >
-                      Clear all items
+                  <div className="cart-clear-wrap">
+                    <button type="button" className="footer-link" onClick={onClearCart}>
+                      Clear cart
                     </button>
                   </div>
                 </>
@@ -327,26 +249,24 @@ export function CartDrawer({
             </div>
 
             {items.length > 0 && (
-              <div className="cart-footer">
-                <div className="summary-line">
+              <div className="cart-foot">
+                <div className="summary-row">
                   <span>Subtotal</span>
-                  <span className="mono">
-                    {formatPriceExact(summary.subtotalCents)}
-                  </span>
+                  <span className="mono">{formatPriceExact(summary.subtotalCents)}</span>
                 </div>
-                <div className="summary-line">
-                  <span>Insured Shipping</span>
+                <div className="summary-row">
+                  <span>Shipping</span>
                   <span className="mono">
                     {summary.shippingCents === 0
                       ? 'FREE'
                       : formatPriceExact(summary.shippingCents)}
                   </span>
                 </div>
-                <div className="summary-line">
+                <div className="summary-row">
                   <span>Estimated Tax (8%)</span>
                   <span className="mono">{formatPriceExact(summary.taxCents)}</span>
                 </div>
-                <div className="summary-line total">
+                <div className="summary-row total">
                   <span>Total</span>
                   <span className="mono">{formatPriceExact(summary.totalCents)}</span>
                 </div>
@@ -354,23 +274,20 @@ export function CartDrawer({
                 {user ? (
                   <button
                     type="button"
-                    className="btn-primary"
-                    style={{ width: '100%', marginTop: 14 }}
+                    className="btn-primary btn-full checkout-cta"
                     onClick={() => setStep('checkout')}
                   >
                     <Lock size={15} />
                     <span>Proceed to Checkout</span>
                   </button>
                 ) : (
-                  <div style={{ marginTop: 14 }}>
-                    <div className="alert-info" style={{ marginBottom: 10 }}>
-                      Sign in or create a Knox account to save your cart to the database
-                      and complete checkout.
+                  <div className="checkout-cta">
+                    <div className="alert-info">
+                      Sign in or create an account to save your cart and complete checkout.
                     </div>
                     <button
                       type="button"
-                      className="btn-primary"
-                      style={{ width: '100%' }}
+                      className="btn-primary btn-full checkout-cta"
                       onClick={onRequireAuth}
                     >
                       Sign In / Create Account to Checkout
@@ -383,17 +300,13 @@ export function CartDrawer({
         )}
 
         {step === 'checkout' && (
-          <form
-            onSubmit={handleCheckoutSubmit}
-            className="panel-scroll"
-            style={{ display: 'flex', flexDirection: 'column' }}
-          >
-            <div className="form-stack" style={{ flex: 1 }}>
+          <form onSubmit={handleCheckout} className="panel-body checkout-form">
+            <div className="form-stack">
               {error && <div className="alert-error">{error}</div>}
 
               <div className="form-field">
                 <label className="form-label" htmlFor="ship-name">
-                  Recipient Full Name
+                  Full Name
                 </label>
                 <input
                   id="ship-name"
@@ -406,7 +319,7 @@ export function CartDrawer({
 
               <div className="form-field">
                 <label className="form-label" htmlFor="ship-email">
-                  Dispatch Confirmation Email
+                  Email
                 </label>
                 <input
                   id="ship-email"
@@ -475,68 +388,39 @@ export function CartDrawer({
               </div>
             </div>
 
-            <div className="cart-footer">
-              <div className="summary-line total" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+            <div className="cart-foot">
+              <div className="summary-row total compact">
                 <span>Order Total ({summary.totalItems} items)</span>
                 <span className="mono">{formatPriceExact(summary.totalCents)}</span>
               </div>
               <button
                 type="submit"
-                className="btn-primary"
+                className="btn-primary btn-full checkout-cta"
                 disabled={submitting}
-                style={{ width: '100%', marginTop: 12 }}
               >
-                {submitting ? 'Confirming Order...' : 'Place Order'}
+                {submitting ? 'Placing Order...' : 'Place Order'}
               </button>
             </div>
           </form>
         )}
 
         {step === 'confirmed' && confirmedOrder && (
-          <div className="panel-scroll" style={{ padding: '28px 22px' }}>
-            <div style={{ textAlign: 'center', marginBottom: 24 }}>
-              <CheckCircle2
-                size={42}
-                strokeWidth={1.6}
-                style={{ margin: '0 auto 12px', color: '#111114' }}
-              />
-              <div className="mono" style={{ fontSize: 12, color: '#71717c' }}>
-                ORDER {confirmedOrder.orderNumber}
-              </div>
-              <h3
-                style={{
-                  margin: '6px 0 8px',
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 22,
-                }}
-              >
-                Dispatch Scheduled
-              </h3>
-              <p style={{ margin: 0, fontSize: 13.5, color: '#4a4a54' }}>
-                Your order is saved to your Knox account and queued for serialized
-                inspection.
-              </p>
+          <div className="panel-body confirm-box">
+            <div className="confirm-head">
+              <CheckCircle2 size={42} strokeWidth={1.6} />
+              <div className="mono panel-sub">ORDER {confirmedOrder.orderNumber}</div>
+              <h3>Order Placed</h3>
+              <p>Your order has been saved to your Knox account.</p>
             </div>
 
             <div className="order-card">
-              <div className="order-card-head">
-                <span className="mono" style={{ fontSize: 12, fontWeight: 600 }}>
-                  {confirmedOrder.orderNumber}
-                </span>
-                <span className="order-status-badge">{confirmedOrder.status}</span>
+              <div className="order-head">
+                <span className="mono">{confirmedOrder.orderNumber}</span>
+                <span className="order-status">{confirmedOrder.status}</span>
               </div>
-              <div style={{ padding: 14 }}>
+              <div className="order-body">
                 {confirmedOrder.items.map((item) => (
-                  <div
-                    key={`${item.productId}-${item.productSku}`}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      fontSize: 13,
-                      padding: '6px 0',
-                      borderBottom: '1px solid #f1f1f4',
-                    }}
-                  >
+                  <div key={`${item.productId}-${item.productSku}`} className="order-line">
                     <span>
                       {item.quantity} × {item.productName}
                     </span>
@@ -545,16 +429,8 @@ export function CartDrawer({
                     </span>
                   </div>
                 ))}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    marginTop: 12,
-                    fontWeight: 700,
-                    fontSize: 14,
-                  }}
-                >
-                  <span>Total Paid</span>
+                <div className="order-total-row">
+                  <span>Total</span>
                   <span className="mono">
                     {formatPriceExact(confirmedOrder.totalCents)}
                   </span>
@@ -562,7 +438,7 @@ export function CartDrawer({
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="confirm-actions">
               <button
                 type="button"
                 className="btn-primary"
