@@ -196,6 +196,23 @@ export function AuthModal({
           <p className="auth-note">
             Items already in your cart sync automatically when you sign in.
           </p>
+
+          {mode === 'login' && (
+            <div className="demo-admin-box">
+              <span>Testing admin dashboard?</span>
+              <button
+                type="button"
+                className="fill-test-btn"
+                onClick={() => {
+                  setEmail('admin@knox-store.com');
+                  setPassword('AdminKnox2026!');
+                  setError(null);
+                }}
+              >
+                Fill demo admin
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>

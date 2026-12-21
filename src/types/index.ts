@@ -100,6 +100,9 @@ export interface Order {
   shippingCents: number;
   taxCents: number;
   totalCents: number;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  paymentRef?: string | null;
   shipping: {
     name: string;
     email: string;
@@ -110,4 +113,56 @@ export interface Order {
   };
   createdAt: string;
   items: OrderItem[];
+}
+
+export interface AdminStats {
+  totalRevenueCents: number;
+  totalOrders: number;
+  totalProducts: number;
+  totalCustomers: number;
+  lowStockCount: number;
+}
+
+export interface AdminProduct {
+  id: number;
+  slug: string;
+  sku: string;
+  name: string;
+  brandId: number;
+  brandName: string;
+  category: string;
+  priceCents: number;
+  compareAtCents: number | null;
+  shortDescription: string;
+  description: string;
+  imageUrl: string;
+  stockCount: number;
+  badge: string | null;
+  featured: boolean;
+}
+
+export interface AdminOrder {
+  id: number;
+  orderNumber: string;
+  status: string;
+  customerName: string;
+  customerEmail: string;
+  totalCents: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  paymentRef: string | null;
+  shipping: {
+    name: string;
+    address: string;
+    city: string;
+    postal: string;
+    country: string;
+  };
+  createdAt: string;
+  items: {
+    productName: string;
+    productSku: string;
+    quantity: number;
+    unitPriceCents: number;
+  }[];
 }

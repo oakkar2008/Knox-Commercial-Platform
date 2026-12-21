@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, ShoppingBag, User as UserIcon, X } from 'lucide-react';
+import { Search, Shield, ShoppingBag, User as UserIcon, X } from 'lucide-react';
 import type { Product, User } from '../types';
 import { formatPrice } from '../api/client';
 
@@ -13,6 +13,7 @@ interface HeaderProps {
   user: User | null;
   onOpenAuth: () => void;
   onOpenAccount: () => void;
+  onOpenAdmin: () => void;
   cartCount: number;
   onOpenCart: () => void;
 }
@@ -48,6 +49,7 @@ export function Header({
   user,
   onOpenAuth,
   onOpenAccount,
+  onOpenAdmin,
   cartCount,
   onOpenCart,
 }: HeaderProps) {
@@ -188,6 +190,18 @@ export function Header({
           <div className="desktop-search">{renderSearch(false)}</div>
 
           <div className="header-actions">
+            {user?.role === 'admin' && (
+              <button
+                type="button"
+                className="admin-nav-btn"
+                onClick={onOpenAdmin}
+                aria-label="Open admin dashboard"
+              >
+                <Shield size={14} />
+                <span className="account-text">Admin</span>
+              </button>
+            )}
+
             {user ? (
               <button
                 type="button"

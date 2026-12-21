@@ -23,6 +23,7 @@ import { ProductModal } from './components/ProductModal';
 import { CartDrawer } from './components/CartDrawer';
 import { AuthModal } from './components/AuthModal';
 import { AccountModal } from './components/AccountModal';
+import { AdminModal } from './components/AdminModal';
 import { Footer } from './components/Footer';
 
 const EMPTY_CART: CartResponse = {
@@ -69,6 +70,7 @@ export function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [accountOpen, setAccountOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -266,10 +268,47 @@ export function App() {
     [showToast]
   );
 
+  const refreshAllCatalog = useCallback(async () => {
+    try {
+      const [brandsRes, fullRes] = await Promise.all([api.getBrands(), api.getProducts()]);
+      setBrands(brandsRes.brands);
+      setAllProducts(fullRes.products);
+      await loadFilteredProducts();
+    } catch {
+      // ignore
+    }
+  }, [loadFilteredProducts]);
+
+  // Handle redirect back from hosted Stripe Checkout when STRIPE_SECRET_KEY is enabled
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('stripe_session_id');
+    const cancelled = params.get('stripe_cancelled');
+
+    if (sessionId && user) {
+      api
+        .confirmStripeSession(sessionId)
+        .then(({ order }) => {
+          setCart(EMPTY_CART);
+          refreshAllCatalog();
+          setAccountOpen(true);
+          showToast(`Stripe payment confirmed (${order.orderNumber}).`);
+        })
+        .catch(() => {})
+        .finally(() => {
+          window.history.replaceState({}, '', window.location.pathname);
+        });
+    } else if (cancelled) {
+      showToast('Stripe checkout was cancelled.');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [user, refreshAllCatalog, showToast]);
+
   const handleLogout = useCallback(async () => {
     await api.logout();
     setUser(null);
     setAccountOpen(false);
+    setAdminOpen(false);
     setCart(EMPTY_CART);
     showToast('Signed out.');
   }, [showToast]);
@@ -325,6 +364,7 @@ export function App() {
           setAuthOpen(true);
         }}
         onOpenAccount={() => setAccountOpen(true)}
+        onOpenAdmin={() => setAdminOpen(true)}
         cartCount={cart.summary.totalItems}
         onOpenCart={() => setCartOpen(true)}
       />
@@ -560,6 +600,16 @@ export function App() {
         onClose={() => setAccountOpen(false)}
         onLogout={handleLogout}
         onProfileUpdated={setUser}
+      />
+
+      <AdminModal
+        open={adminOpen}
+        brands={brands}
+        onClose={() => setAdminOpen(false)}
+        onCatalogChanged={() => {
+          refreshAllCatalog();
+          showToast('Store catalog updated.');
+        }}
       />
 
       {toast && (

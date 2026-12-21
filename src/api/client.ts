@@ -1,4 +1,7 @@
 import type {
+  AdminOrder,
+  AdminProduct,
+  AdminStats,
   Brand,
   CartResponse,
   CategorySummary,
@@ -136,10 +139,92 @@ export const api = {
     shippingCity: string;
     shippingPostal: string;
     shippingCountry: string;
+    cardNumber: string;
+    cardExpiry: string;
+    cardCvc: string;
   }) =>
     fetchJson<{ order: Order }>('/api/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  getPaymentConfig: () =>
+    fetchJson<{ stripeEnabled: boolean; mode: 'stripe_checkout' | 'test_card' }>(
+      '/api/payments/config'
+    ),
+
+  createStripeSession: (payload: {
+    shippingName: string;
+    shippingEmail: string;
+    shippingAddress: string;
+    shippingCity: string;
+    shippingPostal: string;
+    shippingCountry: string;
+  }) =>
+    fetchJson<{ url: string; sessionId: string }>(
+      '/api/payments/create-checkout-session',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  confirmStripeSession: (sessionId: string) =>
+    fetchJson<{ order: Order }>('/api/payments/confirm-session', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId }),
+    }),
+};
+
+export const adminApi = {
+  getStats: () => fetchJson<{ stats: AdminStats }>('/api/admin/stats'),
+  getProducts: () => fetchJson<{ products: AdminProduct[] }>('/api/admin/products'),
+  createProduct: (payload: {
+    name: string;
+    sku: string;
+    brandId: number;
+    category: string;
+    priceDollars: number;
+    compareAtDollars?: number | null;
+    stockCount: number;
+    shortDescription: string;
+    description?: string;
+    imageUrl: string;
+    badge?: string | null;
+    featured?: boolean;
+  }) =>
+    fetchJson<{ id: number; slug: string }>('/api/admin/products', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateProduct: (
+    id: number,
+    payload: Partial<{
+      name: string;
+      sku: string;
+      brandId: number;
+      category: string;
+      priceDollars: number;
+      compareAtDollars: number | null;
+      stockCount: number;
+      shortDescription: string;
+      description: string;
+      imageUrl: string;
+      badge: string | null;
+      featured: boolean;
+    }>
+  ) =>
+    fetchJson<{ ok: boolean }>(`/api/admin/products/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteProduct: (id: number) =>
+    fetchJson<{ ok: boolean }>(`/api/admin/products/${id}`, { method: 'DELETE' }),
+  getOrders: () => fetchJson<{ orders: AdminOrder[]; statuses: string[] }>('/api/admin/orders'),
+  updateOrderStatus: (id: number, status: string) =>
+    fetchJson<{ ok: boolean; status: string }>(`/api/admin/orders/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
     }),
 };
 

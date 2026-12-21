@@ -1,3 +1,5 @@
+import { hashPassword } from '../utils/security.js';
+
 export const BRANDS = [
   {
     slug: 'vectr',
@@ -515,6 +517,18 @@ export async function seedDatabase(db) {
         item.badge,
         item.featured,
       ]
+    );
+  }
+
+  // Ensure default admin account exists for store management
+  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@knox-store.com').trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || 'AdminKnox2026!';
+  const existingAdmin = await db.queryOne('SELECT id FROM users WHERE email = ?', [adminEmail]);
+  if (!existingAdmin) {
+    await db.execute(
+      `INSERT INTO users (full_name, email, password_hash, role)
+       VALUES (?, ?, ?, 'admin')`,
+      ['Knox Admin', adminEmail, hashPassword(adminPassword)]
     );
   }
 }
