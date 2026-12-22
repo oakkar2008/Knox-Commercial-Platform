@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
-import type { User } from '../types';
-import { api, readGuestCart } from '../api/client';
+import type { User } from '../../types';
+import { api, readGuestCart } from '../../api/client';
 
 interface AuthModalProps {
   open: boolean;
@@ -67,7 +67,7 @@ export function AuthModal({
       className="backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Account sign in"
+      aria-label="Account log in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -75,16 +75,16 @@ export function AuthModal({
       <div className="modal modal-sm">
         <div className="panel-head">
           <div>
-            <div className="mono panel-sub">KNOX ACCOUNT</div>
+            <div className="panel-sub">Knox Account</div>
             <h2 className="panel-title">
-              {mode === 'login' ? 'Sign In' : 'Create Account'}
+              {mode === 'login' ? 'Log in' : 'Create Account'}
             </h2>
           </div>
           <button
             type="button"
             className="close-btn"
             onClick={onClose}
-            aria-label="Close sign in dialog"
+            aria-label="Close dialog"
           >
             <X size={18} />
           </button>
@@ -101,7 +101,7 @@ export function AuthModal({
               setError(null);
             }}
           >
-            Sign In
+            Log in
           </button>
           <button
             type="button"
@@ -113,7 +113,7 @@ export function AuthModal({
               setError(null);
             }}
           >
-            Sign Up
+            Create Account
           </button>
         </div>
 
@@ -122,11 +122,11 @@ export function AuthModal({
 
           {mode === 'register' && (
             <div className="form-field">
-              <label className="form-label" htmlFor="auth-name">
+              <label className="form-label" htmlFor="modal-name">
                 Full Name
               </label>
               <input
-                id="auth-name"
+                id="modal-name"
                 type="text"
                 className="form-input"
                 placeholder="Your full name"
@@ -139,11 +139,11 @@ export function AuthModal({
           )}
 
           <div className="form-field">
-            <label className="form-label" htmlFor="auth-email">
+            <label className="form-label" htmlFor="modal-email">
               Email Address
             </label>
             <input
-              id="auth-email"
+              id="modal-email"
               type="email"
               className="form-input"
               placeholder="you@example.com"
@@ -155,12 +155,12 @@ export function AuthModal({
           </div>
 
           <div className="form-field">
-            <label className="form-label" htmlFor="auth-password">
+            <label className="form-label" htmlFor="modal-password">
               Password
             </label>
             <div className="password-wrap">
               <input
-                id="auth-password"
+                id="modal-password"
                 type={showPassword ? 'text' : 'password'}
                 className="form-input"
                 placeholder={
@@ -186,15 +186,15 @@ export function AuthModal({
           <button type="submit" className="btn-primary btn-full" disabled={submitting}>
             {submitting
               ? mode === 'login'
-                ? 'Signing In...'
+                ? 'Logging in...'
                 : 'Creating Account...'
               : mode === 'login'
-              ? 'Sign In'
+              ? 'Log in'
               : 'Create Account'}
           </button>
 
           <p className="auth-note">
-            Items already in your cart sync automatically when you sign in.
+            Items in your cart sync automatically when you log in.
           </p>
 
           {mode === 'login' && (
@@ -209,7 +209,7 @@ export function AuthModal({
                   setError(null);
                 }}
               >
-                Fill demo admin
+                Demo admin
               </button>
             </div>
           )}

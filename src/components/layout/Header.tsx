@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, Shield, ShoppingBag, User as UserIcon, X } from 'lucide-react';
-import type { Product, User } from '../types';
-import { formatPrice } from '../api/client';
+import { LogIn, Menu, Search, Shield, ShoppingBag, X } from 'lucide-react';
+import type { Product, User } from '../../types';
+import { usePreferences } from '../../context/PreferencesContext';
+import { UserAvatar } from '../common/UserAvatar';
 
 interface HeaderProps {
   searchQuery: string;
@@ -10,25 +11,19 @@ interface HeaderProps {
   allProducts: Product[];
   onSelectProduct: (product: Product) => void;
   onResetHome: () => void;
+  onOpenMenu: () => void;
   user: User | null;
-  onOpenAuth: () => void;
+  onGoToLoginPage: () => void;
   onOpenAccount: () => void;
   onOpenAdmin: () => void;
   cartCount: number;
   onOpenCart: () => void;
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 export function KnoxMark() {
   return (
     <span className="logo-mark" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 64 64" fill="none">
+      <svg width="15" height="15" viewBox="0 0 64 64" fill="none">
         <path
           d="M17 14h7.5v15L39 14h9.5L33 30.8 49.5 50H40L24.5 31.8V50H17V14z"
           fill="#ffffff"
@@ -45,13 +40,15 @@ export function Header({
   allProducts,
   onSelectProduct,
   onResetHome,
+  onOpenMenu,
   user,
-  onOpenAuth,
+  onGoToLoginPage,
   onOpenAccount,
   onOpenAdmin,
   cartCount,
   onOpenCart,
 }: HeaderProps) {
+  const { formatMoney } = usePreferences();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
@@ -84,7 +81,7 @@ export function Header({
             p.category.toLowerCase().includes(query) ||
             p.shortDescription.toLowerCase().includes(query)
         )
-        .slice(0, 5)
+        .slice(0, 6)
     : [];
 
   function handleSubmit(e: React.FormEvent) {
@@ -107,7 +104,7 @@ export function Header({
               onSearchChange(e.target.value);
               setDropdownOpen(true);
             }}
-            placeholder="Search products or brands..."
+            placeholder="Search 40+ tech tools, brands, or categories..."
             aria-label="Search products"
           />
           {searchQuery && (
@@ -129,7 +126,7 @@ export function Header({
           <div className="search-dropdown" role="listbox" aria-label="Search suggestions">
             <div className="search-dropdown-head">
               <span>Products</span>
-              <span>{suggestions.length} found</span>
+              <span>{suggestions.length} shown</span>
             </div>
             {suggestions.length > 0 ? (
               suggestions.map((product) => (
@@ -151,11 +148,13 @@ export function Header({
                     <div className="search-item-meta">{product.brand.name}</div>
                     <div className="search-item-name">{product.name}</div>
                   </div>
-                  <div className="search-item-price">{formatPrice(product.priceCents)}</div>
+                  <div className="search-item-price">{formatMoney(product.priceCents)}</div>
                 </button>
               ))
             ) : (
-              <div className="search-empty">No products found for &ldquo;{searchQuery}&rdquo;.</div>
+              <div className="search-empty">
+                No products found for &ldquo;{searchQuery}&rdquo;.
+              </div>
             )}
           </div>
         )}
@@ -167,10 +166,26 @@ export function Header({
     <header className="header">
       <div className="container">
         <div className="header-row">
-          <button type="button" className="logo-btn" onClick={onResetHome} aria-label="Knox Home">
-            <KnoxMark />
-            <span className="knox-wordmark">Knox</span>
-          </button>
+          <div className="header-left">
+            <button
+              type="button"
+              className="menu-trigger-btn"
+              onClick={onOpenMenu}
+              aria-label="Open menu"
+            >
+              <Menu size={18} />
+            </button>
+
+            <button
+              type="button"
+              className="logo-btn"
+              onClick={onResetHome}
+              aria-label="Knox Store"
+            >
+              <KnoxMark />
+              <span className="knox-wordmark">Knox</span>
+            </button>
+          </div>
 
           <div className="desktop-search">{renderSearch(false)}</div>
 
@@ -190,22 +205,26 @@ export function Header({
             {user ? (
               <button
                 type="button"
-                className="account-btn"
+                className="profile-trigger-btn"
                 onClick={onOpenAccount}
-                aria-label="Account and orders"
+                aria-label="Account profile and settings"
               >
-                <span className="avatar-circle">{getInitials(user.fullName)}</span>
+                <UserAvatar
+                  avatarUrl={user.avatarUrl}
+                  name={user.fullName}
+                  size={27}
+                />
                 <span className="account-text">{user.fullName.split(' ')[0]}</span>
               </button>
             ) : (
               <button
                 type="button"
-                className="account-btn"
-                onClick={onOpenAuth}
-                aria-label="Sign in"
+                className="login-btn"
+                onClick={onGoToLoginPage}
+                aria-label="Log in"
               >
-                <UserIcon size={15} />
-                <span className="account-text">Sign In</span>
+                <LogIn size={15} />
+                <span className="account-text">Log in</span>
               </button>
             )}
 

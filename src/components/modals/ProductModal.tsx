@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, Minus, Plus, ShieldCheck, Star, X } from 'lucide-react';
-import type { Product } from '../types';
-import { formatPrice } from '../api/client';
+import { Check, Heart, Minus, Plus, ShieldCheck, Star, X } from 'lucide-react';
+import type { Product } from '../../types';
+import { usePreferences } from '../../context/PreferencesContext';
 
 interface ProductModalProps {
   product: Product | null;
@@ -16,6 +16,7 @@ export function ProductModal({
   onAddToCart,
   onBuyNow,
 }: ProductModalProps) {
+  const { formatMoney, wishlistIds, toggleWishlist } = usePreferences();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -36,6 +37,7 @@ export function ProductModal({
   if (!product) return null;
 
   const outOfStock = product.stockCount <= 0;
+  const saved = wishlistIds.includes(product.id);
 
   async function handleAdd() {
     if (!product || outOfStock) return;
@@ -59,14 +61,24 @@ export function ProductModal({
           <span className="mono panel-sub">
             {product.brand.name} · {product.sku} · {product.category}
           </span>
-          <button
-            type="button"
-            className="close-btn"
-            onClick={onClose}
-            aria-label="Close product details"
-          >
-            <X size={18} />
-          </button>
+          <div className="panel-head-actions">
+            <button
+              type="button"
+              className="close-btn"
+              onClick={() => toggleWishlist(product.id)}
+              aria-label={saved ? 'Remove from saved' : 'Save product'}
+            >
+              <Heart size={16} fill={saved ? 'currentColor' : 'none'} />
+            </button>
+            <button
+              type="button"
+              className="close-btn"
+              onClick={onClose}
+              aria-label="Close product details"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div className="panel-body">
@@ -75,7 +87,7 @@ export function ProductModal({
               <img src={product.imageUrl} alt={product.name} className="detail-img" />
 
               <div className="brand-info-box">
-                <div className="mono sub-heading">Brand</div>
+                <div className="sub-heading">Brand</div>
                 <div className="brand-info-title">
                   {product.brand.name} ({product.brand.origin})
                 </div>
@@ -88,7 +100,7 @@ export function ProductModal({
                 <h2 className="detail-title">{product.name}</h2>
                 <div className="detail-meta">
                   <span className="rating-pill">
-                    <Star size={14} fill="#111114" stroke="#111114" />
+                    <Star size={14} fill="currentColor" stroke="currentColor" />
                     <span className="rating-score">{product.rating.toFixed(1)}</span>
                     <span>({product.reviewCount} reviews)</span>
                   </span>
@@ -100,9 +112,13 @@ export function ProductModal({
               </div>
 
               <div className="detail-price-row">
-                <span className="mono detail-price">{formatPrice(product.priceCents)}</span>
+                <span className="mono detail-price">
+                  {formatMoney(product.priceCents)}
+                </span>
                 {product.compareAtCents && (
-                  <span className="price-old">{formatPrice(product.compareAtCents)}</span>
+                  <span className="price-old">
+                    {formatMoney(product.compareAtCents)}
+                  </span>
                 )}
               </div>
 
@@ -121,7 +137,9 @@ export function ProductModal({
                   <span>{quantity}</span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.min(product.stockCount, q + 1))}
+                    onClick={() =>
+                      setQuantity((q) => Math.min(product.stockCount, q + 1))
+                    }
                     disabled={quantity >= product.stockCount || outOfStock}
                     aria-label="Increase quantity"
                   >
@@ -141,7 +159,9 @@ export function ProductModal({
                       <span>Added to Cart</span>
                     </>
                   ) : (
-                    <span>Add to Cart · {formatPrice(product.priceCents * quantity)}</span>
+                    <span>
+                      Add to Cart · {formatMoney(product.priceCents * quantity)}
+                    </span>
                   )}
                 </button>
 
@@ -156,7 +176,7 @@ export function ProductModal({
               </div>
 
               <div>
-                <div className="mono sub-heading">Highlights</div>
+                <div className="sub-heading">Highlights</div>
                 <ul className="highlights">
                   {product.highlights.map((item) => (
                     <li key={item}>{item}</li>
@@ -165,7 +185,7 @@ export function ProductModal({
               </div>
 
               <div>
-                <div className="mono sub-heading">Specifications</div>
+                <div className="sub-heading">Specifications</div>
                 <table className="specs-table">
                   <tbody>
                     {Object.entries(product.specs).map(([key, value]) => (

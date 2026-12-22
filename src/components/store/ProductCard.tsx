@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Check, Minus, Plus, Star } from 'lucide-react';
-import type { Product } from '../types';
-import { formatPrice } from '../api/client';
+import { Check, Heart, Minus, Plus, Star } from 'lucide-react';
+import type { Product } from '../../types';
+import { usePreferences } from '../../context/PreferencesContext';
 
 interface ProductCardProps {
   product: Product;
@@ -16,10 +16,16 @@ export function ProductCard({
   onInspect,
   onAddToCart,
 }: ProductCardProps) {
+  const { formatMoney, wishlistIds, toggleWishlist } = usePreferences();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
   const outOfStock = product.stockCount <= 0;
+  const saved = wishlistIds.includes(product.id);
+  const discountPct =
+    product.compareAtCents && product.compareAtCents > product.priceCents
+      ? Math.round((1 - product.priceCents / product.compareAtCents) * 100)
+      : null;
 
   async function handleAdd() {
     if (outOfStock) return;
@@ -32,33 +38,47 @@ export function ProductCard({
   return (
     <article
       className="product-card"
-      style={{ animationDelay: `${Math.min(index, 7) * 35}ms` }}
+      style={{ animationDelay: `${Math.min(index, 11) * 30}ms` }}
     >
-      <div
-        className="product-photo-box"
-        onClick={() => onInspect(product)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onInspect(product);
-          }
-        }}
-      >
-        <img src={product.imageUrl} alt={product.name} loading="lazy" />
-        {product.badge && (
+      <div className="product-photo-box">
+        <div
+          className="product-photo-click"
+          onClick={() => onInspect(product)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onInspect(product);
+            }
+          }}
+        >
+          <img src={product.imageUrl} alt={product.name} loading="lazy" />
+        </div>
+
+        {discountPct ? (
+          <span className="product-badge">-{discountPct}%</span>
+        ) : product.badge ? (
           <span className={`product-badge${product.badge === 'New' ? ' light' : ''}`}>
             {product.badge}
           </span>
-        )}
+        ) : null}
+
+        <button
+          type="button"
+          className={`wishlist-btn${saved ? ' active' : ''}`}
+          onClick={() => toggleWishlist(product.id)}
+          aria-label={saved ? 'Remove from saved items' : 'Save item'}
+        >
+          <Heart size={14} fill={saved ? 'currentColor' : 'none'} />
+        </button>
       </div>
 
       <div className="product-content">
         <div className="product-top-meta">
           <span className="product-brand">{product.brand.name}</span>
           <span className="rating-pill">
-            <Star size={11} fill="#18181b" stroke="#18181b" />
+            <Star size={11} fill="currentColor" stroke="currentColor" />
             <span className="rating-score">{product.rating.toFixed(1)}</span>
           </span>
         </div>
@@ -75,14 +95,14 @@ export function ProductCard({
 
         <div className="product-price-row">
           <div className="price-group">
-            <span className="price-now">{formatPrice(product.priceCents)}</span>
+            <span className="price-now">{formatMoney(product.priceCents)}</span>
             {product.compareAtCents && (
-              <span className="price-old">{formatPrice(product.compareAtCents)}</span>
+              <span className="price-old">{formatMoney(product.compareAtCents)}</span>
             )}
           </div>
           <span className="stock-tag">
             <span className="stock-dot" />
-            {outOfStock ? 'Sold out' : `${product.stockCount} in stock`}
+            {outOfStock ? 'Sold out' : `${product.stockCount} left`}
           </span>
         </div>
 

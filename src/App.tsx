@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, SlidersHorizontal } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type {
   Brand,
   CartResponse,
@@ -16,15 +16,23 @@ import {
   readGuestCart,
   writeGuestCart,
 } from './api/client';
-import { Header } from './components/Header';
-import { Hero } from './components/Hero';
-import { ProductCard } from './components/ProductCard';
-import { ProductModal } from './components/ProductModal';
-import { CartDrawer } from './components/CartDrawer';
-import { AuthModal } from './components/AuthModal';
-import { AccountModal } from './components/AccountModal';
-import { AdminModal } from './components/AdminModal';
-import { Footer } from './components/Footer';
+import { usePreferences } from './context/PreferencesContext';
+import { HomePage } from './pages/HomePage';
+import {
+  StorePage,
+  type PriceRange,
+  type QuickCollection,
+} from './pages/StorePage';
+import { Header } from './components/layout/Header';
+import { MenuDrawer } from './components/layout/MenuDrawer';
+import { Footer } from './components/layout/Footer';
+import { CartDrawer } from './components/store/CartDrawer';
+import { ProductModal } from './components/modals/ProductModal';
+import { AuthModal } from './components/modals/AuthModal';
+import { AccountSettingsModal } from './components/modals/AccountSettingsModal';
+import { GeneralSettingsModal } from './components/modals/GeneralSettingsModal';
+import { AboutModal } from './components/modals/AboutModal';
+import { AdminModal } from './components/modals/AdminModal';
 
 const EMPTY_CART: CartResponse = {
   items: [],
@@ -38,16 +46,24 @@ const EMPTY_CART: CartResponse = {
   },
 };
 
-type PriceRange = 'all' | 'under150' | '150to250' | 'over250';
-
-const PRICE_RANGES: { id: PriceRange; label: string }[] = [
-  { id: 'all', label: 'Any Price' },
-  { id: 'under150', label: 'Under $150' },
-  { id: '150to250', label: '$150 - $250' },
-  { id: 'over250', label: '$250+' },
-];
+function getInitialView(): 'home' | 'store' {
+  if (typeof window === 'undefined') return 'home';
+  const path = window.location.pathname.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  if (
+    path.startsWith('/store') ||
+    params.has('stripe_session_id') ||
+    params.has('stripe_cancelled')
+  ) {
+    return 'store';
+  }
+  return 'home';
+}
 
 export function App() {
+  const { wishlistIds } = usePreferences();
+  const [view, setView] = useState<'home' | 'store'>(getInitialView);
+
   const [brands, setBrands] = useState<Brand[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -59,19 +75,42 @@ export function App() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedBrand, setSelectedBrand] = useState('all');
   const [priceRange, setPriceRange] = useState<PriceRange>('all');
+  const [collection, setCollection] = useState<QuickCollection>('all');
   const [sortBy, setSortBy] = useState('featured');
-  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<CartResponse>(EMPTY_CART);
 
+  const [menuOpen, setMenuOpen] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'orders'>(
+    'profile'
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const navigateTo = useCallback((nextView: 'home' | 'store') => {
+    setView(nextView);
+    const targetPath = nextView === 'store' ? '/store' : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    function onPopState() {
+      setView(window.location.pathname.toLowerCase().startsWith('/store') ? 'store' : 'home');
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -136,28 +175,49 @@ export function App() {
     loadFilteredProducts();
   }, [loadFilteredProducts]);
 
-  const visibleProducts = useMemo(() => {
-    if (priceRange === 'all') return products;
-    return products.filter((p) => {
-      const dollars = p.priceCents / 100;
-      if (priceRange === 'under150') return dollars < 150;
-      if (priceRange === '150to250') return dollars >= 150 && dollars <= 250;
-      return dollars > 250;
-    });
-  }, [products, priceRange]);
+  const refreshAllCatalog = useCallback(async () => {
+    try {
+      const [brandsRes, fullRes] = await Promise.all([
+        api.getBrands(),
+        api.getProducts(),
+      ]);
+      setBrands(brandsRes.brands);
+      setAllProducts(fullRes.products);
+      await loadFilteredProducts();
+    } catch {
+      // ignore
+    }
+  }, [loadFilteredProducts]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('stripe_session_id');
+    const cancelled = params.get('stripe_cancelled');
+
+    if (sessionId && user) {
+      api
+        .confirmStripeSession(sessionId)
+        .then(({ order }) => {
+          setCart(EMPTY_CART);
+          refreshAllCatalog();
+          setAccountTab('orders');
+          setAccountOpen(true);
+          showToast(`Stripe payment confirmed (${order.orderNumber}).`);
+        })
+        .catch(() => {})
+        .finally(() => {
+          window.history.replaceState({}, '', '/store');
+        });
+    } else if (cancelled) {
+      showToast('Stripe checkout was cancelled.');
+      window.history.replaceState({}, '', '/store');
+    }
+  }, [user, refreshAllCatalog, showToast]);
 
   const featuredProducts = useMemo(() => {
     const list = allProducts.filter((p) => p.featured);
-    return list.length > 0 ? list : allProducts.slice(0, 3);
+    return list.length > 0 ? list : allProducts.slice(0, 4);
   }, [allProducts]);
-
-  const activeBrand = useMemo(
-    () => brands.find((b) => b.slug === selectedBrand) ?? null,
-    [brands, selectedBrand]
-  );
-
-  const activeFilterCount =
-    (selectedBrand !== 'all' ? 1 : 0) + (priceRange !== 'all' ? 1 : 0);
 
   const handleAddToCart = useCallback(
     async (product: Product, quantity = 1) => {
@@ -174,10 +234,19 @@ export function App() {
         const updated = found
           ? current.map((item) =>
               item.productId === product.id
-                ? { ...item, quantity: Math.min(product.stockCount, item.quantity + quantity) }
+                ? {
+                    ...item,
+                    quantity: Math.min(product.stockCount, item.quantity + quantity),
+                  }
                 : item
             )
-          : [...current, { productId: product.id, quantity: Math.min(product.stockCount, quantity) }];
+          : [
+              ...current,
+              {
+                productId: product.id,
+                quantity: Math.min(product.stockCount, quantity),
+              },
+            ];
 
         writeGuestCart(updated);
         setCart(buildGuestCart(updated, allProducts));
@@ -254,6 +323,7 @@ export function App() {
       setUser(signedInUser);
       clearGuestCart();
       setAuthOpen(false);
+      navigateTo('store');
       try {
         setCart(await api.getCart());
       } catch {
@@ -262,47 +332,11 @@ export function App() {
       showToast(
         isNewAccount
           ? `Welcome to Knox, ${signedInUser.fullName.split(' ')[0]}.`
-          : `Signed in as ${signedInUser.fullName}.`
+          : `Logged in as ${signedInUser.fullName}.`
       );
     },
-    [showToast]
+    [navigateTo, showToast]
   );
-
-  const refreshAllCatalog = useCallback(async () => {
-    try {
-      const [brandsRes, fullRes] = await Promise.all([api.getBrands(), api.getProducts()]);
-      setBrands(brandsRes.brands);
-      setAllProducts(fullRes.products);
-      await loadFilteredProducts();
-    } catch {
-      // ignore
-    }
-  }, [loadFilteredProducts]);
-
-  // Handle redirect back from hosted Stripe Checkout when STRIPE_SECRET_KEY is enabled
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const sessionId = params.get('stripe_session_id');
-    const cancelled = params.get('stripe_cancelled');
-
-    if (sessionId && user) {
-      api
-        .confirmStripeSession(sessionId)
-        .then(({ order }) => {
-          setCart(EMPTY_CART);
-          refreshAllCatalog();
-          setAccountOpen(true);
-          showToast(`Stripe payment confirmed (${order.orderNumber}).`);
-        })
-        .catch(() => {})
-        .finally(() => {
-          window.history.replaceState({}, '', window.location.pathname);
-        });
-    } else if (cancelled) {
-      showToast('Stripe checkout was cancelled.');
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-  }, [user, refreshAllCatalog, showToast]);
 
   const handleLogout = useCallback(async () => {
     await api.logout();
@@ -310,14 +344,17 @@ export function App() {
     setAccountOpen(false);
     setAdminOpen(false);
     setCart(EMPTY_CART);
-    showToast('Signed out.');
+    showToast('Logged out.');
   }, [showToast]);
 
   const handleOrderDone = useCallback(
     async (_order: Order) => {
       setCart(EMPTY_CART);
       try {
-        const [fullRes] = await Promise.all([api.getProducts(), loadFilteredProducts()]);
+        const [fullRes] = await Promise.all([
+          api.getProducts(),
+          loadFilteredProducts(),
+        ]);
         setAllProducts(fullRes.products);
       } catch {
         // ignore
@@ -327,235 +364,107 @@ export function App() {
     [loadFilteredProducts, showToast]
   );
 
-  const scrollToCatalog = useCallback(() => {
-    document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
-  }, []);
-
   const resetFilters = useCallback(() => {
     setSearchQuery('');
     setDebouncedQuery('');
     setSelectedCategory('All');
     setSelectedBrand('all');
     setPriceRange('all');
+    setCollection('all');
     setSortBy('featured');
   }, []);
 
-  const hasAnyFilter =
-    Boolean(debouncedQuery) ||
-    selectedCategory !== 'All' ||
-    selectedBrand !== 'all' ||
-    priceRange !== 'all';
+  const scrollToCatalog = useCallback(() => {
+    document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
 
   return (
     <div>
-      <Header
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onSearchSubmit={scrollToCatalog}
-        allProducts={allProducts}
-        onSelectProduct={setActiveProduct}
-        onResetHome={() => {
-          resetFilters();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        user={user}
-        onOpenAuth={() => {
-          setAuthMode('login');
-          setAuthOpen(true);
-        }}
-        onOpenAccount={() => setAccountOpen(true)}
-        onOpenAdmin={() => setAdminOpen(true)}
-        cartCount={cart.summary.totalItems}
-        onOpenCart={() => setCartOpen(true)}
-      />
-
-      <main>
-        <Hero
+      {view === 'home' ? (
+        <HomePage
           featuredProducts={featuredProducts}
-          onInspectProduct={setActiveProduct}
-          onQuickAdd={(product) => handleAddToCart(product, 1)}
-          onOpenFilters={() => {
-            setFiltersOpen(true);
-            scrollToCatalog();
+          totalProductCount={allProducts.length || 42}
+          user={user}
+          onAuthenticated={handleAuthSuccess}
+          onEnterStore={() => navigateTo('store')}
+          onInspectProductInStore={(product) => {
+            navigateTo('store');
+            setActiveProduct(product);
           }}
         />
+      ) : (
+        <>
+          <Header
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onSearchSubmit={scrollToCatalog}
+            allProducts={allProducts}
+            onSelectProduct={setActiveProduct}
+            onResetHome={() => {
+              resetFilters();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenMenu={() => setMenuOpen(true)}
+            user={user}
+            onGoToLoginPage={() => navigateTo('home')}
+            onOpenAccount={() => {
+              setAccountTab('profile');
+              setAccountOpen(true);
+            }}
+            onOpenAdmin={() => setAdminOpen(true)}
+            cartCount={cart.summary.totalItems}
+            onOpenCart={() => setCartOpen(true)}
+          />
 
-        <section id="catalog" className="catalog-section">
-          <div className="container">
-            <div className="catalog-top-bar">
-              <div className="catalog-heading-group">
-                <h2 className="catalog-title">Tech Tools</h2>
-                <span className="catalog-count">
-                  {visibleProducts.length} {visibleProducts.length === 1 ? 'item' : 'items'}
-                </span>
-              </div>
-            </div>
+          <StorePage
+            brands={brands}
+            allProducts={allProducts}
+            products={products}
+            categories={categories}
+            loading={loading}
+            searchQuery={debouncedQuery}
+            selectedCategory={selectedCategory}
+            selectedBrand={selectedBrand}
+            priceRange={priceRange}
+            collection={collection}
+            sortBy={sortBy}
+            onSelectCategory={setSelectedCategory}
+            onSelectBrand={setSelectedBrand}
+            onSelectPriceRange={setPriceRange}
+            onSelectCollection={setCollection}
+            onSortChange={setSortBy}
+            onResetFilters={resetFilters}
+            onInspectProduct={setActiveProduct}
+            onAddToCart={handleAddToCart}
+          />
 
-            <div className="catalog-controls-bar">
-              <div className="category-tabs" role="tablist" aria-label="Categories">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedCategory === 'All'}
-                  className={`tab-btn${selectedCategory === 'All' ? ' active' : ''}`}
-                  onClick={() => setSelectedCategory('All')}
-                >
-                  All
-                </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat.name}
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedCategory === cat.name}
-                    className={`tab-btn${selectedCategory === cat.name ? ' active' : ''}`}
-                    onClick={() => setSelectedCategory(cat.name)}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
+          <Footer
+            onGoHome={() => navigateTo('home')}
+            onOpenAbout={() => setAboutOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        </>
+      )}
 
-              <div className="controls-right">
-                <button
-                  type="button"
-                  className={`filter-toggle-btn${filtersOpen ? ' open' : ''}`}
-                  aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen((v) => !v)}
-                >
-                  <SlidersHorizontal size={14} />
-                  <span>Brands &amp; Filters</span>
-                  {activeFilterCount > 0 && (
-                    <span className="filter-count-dot">{activeFilterCount}</span>
-                  )}
-                </button>
-
-                <select
-                  className="select-input"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  aria-label="Sort products"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="price_asc">Price: Low to High</option>
-                  <option value="price_desc">Price: High to Low</option>
-                  <option value="rating">Top Rated</option>
-                  <option value="newest">Newest</option>
-                </select>
-              </div>
-            </div>
-
-            <div className={`collapsible-wrap${filtersOpen ? ' open' : ''}`}>
-              <div className="collapsible-inner">
-                <div className="filter-drawer-card">
-                  <div className="filter-group-row">
-                    <span className="filter-group-label">Brand</span>
-                    <div className="pill-list">
-                      <button
-                        type="button"
-                        className={`brand-pill${selectedBrand === 'all' ? ' active' : ''}`}
-                        onClick={() => setSelectedBrand('all')}
-                      >
-                        All Brands
-                      </button>
-                      {brands.map((brand) => (
-                        <button
-                          key={brand.id}
-                          type="button"
-                          className={`brand-pill${selectedBrand === brand.slug ? ' active' : ''}`}
-                          onClick={() =>
-                            setSelectedBrand(selectedBrand === brand.slug ? 'all' : brand.slug)
-                          }
-                        >
-                          <span>{brand.name}</span>
-                          <span className="brand-pill-count">{brand.productCount}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="filter-group-row">
-                    <span className="filter-group-label">Price</span>
-                    <div className="pill-list">
-                      {PRICE_RANGES.map((range) => (
-                        <button
-                          key={range.id}
-                          type="button"
-                          className={`brand-pill${priceRange === range.id ? ' active' : ''}`}
-                          onClick={() => setPriceRange(range.id)}
-                        >
-                          {range.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {hasAnyFilter && (
-              <div className="active-filters">
-                <div>
-                  Active:
-                  {debouncedQuery && (
-                    <strong className="active-filter-tag">
-                      &ldquo;{debouncedQuery}&rdquo;
-                    </strong>
-                  )}
-                  {selectedCategory !== 'All' && (
-                    <strong className="active-filter-tag">{selectedCategory}</strong>
-                  )}
-                  {activeBrand && (
-                    <strong className="active-filter-tag">{activeBrand.name}</strong>
-                  )}
-                  {priceRange !== 'all' && (
-                    <strong className="active-filter-tag">
-                      {PRICE_RANGES.find((r) => r.id === priceRange)?.label}
-                    </strong>
-                  )}
-                </div>
-                <button type="button" className="reset-link" onClick={resetFilters}>
-                  Clear all
-                </button>
-              </div>
-            )}
-
-            {loading ? (
-              <div className="empty-box">
-                <div className="mono">Loading products...</div>
-              </div>
-            ) : visibleProducts.length === 0 ? (
-              <div className="empty-box">
-                <h3>No products match your filter</h3>
-                <p>Try clearing a filter or searching another keyword.</p>
-                <button type="button" className="btn-primary" onClick={resetFilters}>
-                  Show All Products
-                </button>
-              </div>
-            ) : (
-              <div className="products-grid">
-                {visibleProducts.map((product, index) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    index={index}
-                    onInspect={setActiveProduct}
-                    onAddToCart={handleAddToCart}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </main>
-
-      <Footer
-        brands={brands}
-        onSelectBrand={(slug) => {
-          setSelectedBrand(slug);
-          setFiltersOpen(true);
-          scrollToCatalog();
+      <MenuDrawer
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        user={user}
+        wishlistCount={wishlistIds.length}
+        onGoHomePortal={() => navigateTo('home')}
+        onGoStore={() => navigateTo('store')}
+        onFilterWishlist={() => {
+          navigateTo('store');
+          setCollection('wishlist');
         }}
+        onOpenAccountSettings={(tab = 'profile') => {
+          setAccountTab(tab);
+          setAccountOpen(true);
+        }}
+        onOpenGeneralSettings={() => setSettingsOpen(true)}
+        onOpenAbout={() => setAboutOpen(true)}
+        onOpenAdmin={() => setAdminOpen(true)}
+        onLogout={handleLogout}
       />
 
       <ProductModal
@@ -575,11 +484,14 @@ export function App() {
         onClearCart={handleClearCart}
         onRequireAuth={() => {
           setCartOpen(false);
-          setAuthMode('register');
+          setAuthMode('login');
           setAuthOpen(true);
         }}
         onOrderCompleted={handleOrderDone}
-        onOpenAccountOrders={() => setAccountOpen(true)}
+        onOpenAccountOrders={() => {
+          setAccountTab('orders');
+          setAccountOpen(true);
+        }}
       />
 
       <AuthModal
@@ -589,12 +501,28 @@ export function App() {
         onAuthenticated={handleAuthSuccess}
       />
 
-      <AccountModal
+      <AccountSettingsModal
         open={accountOpen}
+        initialTab={accountTab}
         user={user}
         onClose={() => setAccountOpen(false)}
         onLogout={handleLogout}
-        onProfileUpdated={setUser}
+        onProfileUpdated={(updated) => {
+          setUser(updated);
+          showToast('Account profile saved.');
+        }}
+      />
+
+      <GeneralSettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
+
+      <AboutModal
+        open={aboutOpen}
+        productCount={allProducts.length || 42}
+        brandCount={brands.length || 6}
+        onClose={() => setAboutOpen(false)}
       />
 
       <AdminModal

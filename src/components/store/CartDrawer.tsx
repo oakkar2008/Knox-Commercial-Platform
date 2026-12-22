@@ -10,8 +10,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { CartResponse, Order, User } from '../types';
-import { api, formatPrice, formatPriceExact } from '../api/client';
+import type { CartResponse, Order, User } from '../../types';
+import { api } from '../../api/client';
+import { usePreferences } from '../../context/PreferencesContext';
 
 interface CartDrawerProps {
   open: boolean;
@@ -49,6 +50,7 @@ export function CartDrawer({
   onOrderCompleted,
   onOpenAccountOrders,
 }: CartDrawerProps) {
+  const { formatMoney } = usePreferences();
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
   const [stripeEnabled, setStripeEnabled] = useState(false);
 
@@ -76,8 +78,12 @@ export function CartDrawer({
 
   useEffect(() => {
     if (user) {
-      setShippingName((prev) => prev || user.fullName);
-      setShippingEmail((prev) => prev || user.email);
+      setShippingName(user.fullName || '');
+      setShippingEmail(user.email || '');
+      if (user.addressLine) setShippingAddress((prev) => prev || user.addressLine);
+      if (user.city) setShippingCity((prev) => prev || user.city);
+      if (user.postalCode) setShippingPostal((prev) => prev || user.postalCode);
+      if (user.country) setShippingCountry((prev) => prev || user.country);
     }
   }, [user]);
 
@@ -207,8 +213,8 @@ export function CartDrawer({
               <div className="shipping-bar">
                 {freeShippingLeft > 0 ? (
                   <span>
-                    Add <strong className="mono">{formatPrice(freeShippingLeft)}</strong> more
-                    for free shipping.
+                    Add <strong className="mono">{formatMoney(freeShippingLeft)}</strong>{' '}
+                    more for free shipping.
                   </span>
                 ) : (
                   <span>
@@ -279,10 +285,10 @@ export function CartDrawer({
                           </div>
 
                           <div className="cart-row-price">
-                            <div className="mono">{formatPrice(item.lineTotalCents)}</div>
+                            <div className="mono">{formatMoney(item.lineTotalCents)}</div>
                             {item.quantity > 1 && (
                               <div className="mono panel-sub">
-                                {formatPrice(item.priceCents)} each
+                                {formatMoney(item.priceCents)} each
                               </div>
                             )}
                           </div>
@@ -292,7 +298,11 @@ export function CartDrawer({
                   ))}
 
                   <div className="cart-clear-wrap">
-                    <button type="button" className="cart-clear-btn" onClick={onClearCart}>
+                    <button
+                      type="button"
+                      className="cart-clear-btn"
+                      onClick={onClearCart}
+                    >
                       Clear cart
                     </button>
                   </div>
@@ -304,23 +314,23 @@ export function CartDrawer({
               <div className="cart-foot">
                 <div className="summary-row">
                   <span>Subtotal</span>
-                  <span className="mono">{formatPriceExact(summary.subtotalCents)}</span>
+                  <span className="mono">{formatMoney(summary.subtotalCents, true)}</span>
                 </div>
                 <div className="summary-row">
                   <span>Shipping</span>
                   <span className="mono">
                     {summary.shippingCents === 0
                       ? 'FREE'
-                      : formatPriceExact(summary.shippingCents)}
+                      : formatMoney(summary.shippingCents, true)}
                   </span>
                 </div>
                 <div className="summary-row">
                   <span>Estimated Tax (8%)</span>
-                  <span className="mono">{formatPriceExact(summary.taxCents)}</span>
+                  <span className="mono">{formatMoney(summary.taxCents, true)}</span>
                 </div>
                 <div className="summary-row total">
                   <span>Total</span>
-                  <span className="mono">{formatPriceExact(summary.totalCents)}</span>
+                  <span className="mono">{formatMoney(summary.totalCents, true)}</span>
                 </div>
 
                 {user ? (
@@ -335,14 +345,14 @@ export function CartDrawer({
                 ) : (
                   <div className="checkout-cta">
                     <div className="alert-info">
-                      Sign in or create an account to save your cart and pay at checkout.
+                      Log in or create an account to save your cart and complete checkout.
                     </div>
                     <button
                       type="button"
                       className="btn-primary btn-full checkout-cta"
                       onClick={onRequireAuth}
                     >
-                      Sign In / Create Account to Checkout
+                      Log in / Create Account to Checkout
                     </button>
                   </div>
                 )}
@@ -443,7 +453,9 @@ export function CartDrawer({
                 <div className="payment-card-head">
                   <span className="payment-badge">
                     <CreditCard size={13} />
-                    <span>{stripeEnabled ? 'Stripe Checkout Ready' : 'Stripe Test Mode'}</span>
+                    <span>
+                      {stripeEnabled ? 'Stripe Checkout Ready' : 'Stripe Test Mode'}
+                    </span>
                   </span>
                   {!stripeEnabled && (
                     <button
@@ -458,8 +470,7 @@ export function CartDrawer({
 
                 {stripeEnabled ? (
                   <div className="payment-hint">
-                    You will be redirected to Stripe&apos;s secure Checkout page to complete
-                    test payment.
+                    You will be redirected to Stripe&apos;s secure Checkout page.
                   </div>
                 ) : (
                   <>
@@ -490,7 +501,9 @@ export function CartDrawer({
                           required
                           placeholder="12/28"
                           value={cardExpiry}
-                          onChange={(e) => setCardExpiry(formatExpiryInput(e.target.value))}
+                          onChange={(e) =>
+                            setCardExpiry(formatExpiryInput(e.target.value))
+                          }
                         />
                       </div>
                       <div className="form-field">
@@ -513,7 +526,7 @@ export function CartDrawer({
                     </div>
 
                     <div className="payment-hint">
-                      Test card: 4242 4242 4242 4242 · Test decline: 4000 0000 0000 0002
+                      Test card: 4242 4242 4242 4242 · Decline test: 4000 0000 0000 0002
                     </div>
                   </>
                 )}
@@ -523,7 +536,7 @@ export function CartDrawer({
             <div className="cart-foot">
               <div className="summary-row total compact">
                 <span>Order Total ({summary.totalItems} items)</span>
-                <span className="mono">{formatPriceExact(summary.totalCents)}</span>
+                <span className="mono">{formatMoney(summary.totalCents, true)}</span>
               </div>
               <button
                 type="submit"
@@ -534,9 +547,7 @@ export function CartDrawer({
                 <span>
                   {submitting
                     ? 'Processing Payment...'
-                    : stripeEnabled
-                    ? `Pay ${formatPriceExact(summary.totalCents)} with Stripe`
-                    : `Pay ${formatPriceExact(summary.totalCents)}`}
+                    : `Pay ${formatMoney(summary.totalCents, true)}`}
                 </span>
               </button>
             </div>
@@ -564,7 +575,7 @@ export function CartDrawer({
                       {item.quantity} × {item.productName}
                     </span>
                     <span className="mono">
-                      {formatPrice(item.unitPriceCents * item.quantity)}
+                      {formatMoney(item.unitPriceCents * item.quantity)}
                     </span>
                   </div>
                 ))}
@@ -580,7 +591,7 @@ export function CartDrawer({
                 <div className="order-total-row">
                   <span>Total Paid</span>
                   <span className="mono">
-                    {formatPriceExact(confirmedOrder.totalCents)}
+                    {formatMoney(confirmedOrder.totalCents, true)}
                   </span>
                 </div>
               </div>

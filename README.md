@@ -1,37 +1,45 @@
 # Knox
 
-Full-stack e-commerce web application for browsing and purchasing tech tools across multiple brands, built with React, TypeScript, Express, SQLite/PostgreSQL, Stripe Test Mode checkout, and a role-based Admin Dashboard.
+Full-stack commercial web platform for workspace hardware, studio audio, and electronics diagnostic tools.
 
-## Features
+## Key Features
 
-- Live product search with instant suggestions, category tabs, and collapsible brand & price filters
-- Product detail modal with technical specs, inventory count, and quantity selector
-- Persistent shopping cart (syncs guest cart into database on Sign In / Sign Up)
-- Checkout with Stripe Test Mode card validation (plus hosted Stripe Checkout when `STRIPE_SECRET_KEY` is set)
-- User authentication (`scrypt` password hashing + `HttpOnly` JWT cookie sessions) and Order History
-- Admin Dashboard (`admin` role) with live store stats, full Product CRUD (Create / Edit / Delete), and Order Status management
+- **Home Portal & Commercial Storefront**: Split Home page (`/` — Log in / Create account, guest store access, store overview, and interactive pointer-reactive `<canvas>` background) plus full Commercial Storefront (`/store`).
+- **42 Hardware Products Across 6 Brands**: Bundled product photography, technical specs, discount badges, saved wishlist items, and live search with instant suggestions.
+- **3-Line Menu (`☰`) & User Settings**:
+  - **Account Settings**: Profile photo upload (with Google-style default silhouette fallback), phone number, default shipping address, delivery bio/notes, password change, and order history.
+  - **General Settings**: Light / Dark / System theme mode, multi-currency display (`USD`, `EUR`, `GBP`, `THB`, `MMK`), compact grid density, and interactive motion preferences.
+  - **About Us**: Store overview, warranty, and fulfillment information.
+- **Persistent Cart & Stripe Checkout**: Guest cart auto-syncs to SQLite / PostgreSQL upon login; supports built-in Stripe Test Mode card validation and hosted Stripe Checkout (`STRIPE_SECRET_KEY`).
+- **Role-Based Admin Console**: Live store revenue & order metrics, full Product CRUD, and customer Order Status management.
 
-## Folder Structure
+## Project Structure
 
 ```text
 knox/
 ├── public/
 │   ├── favicon.svg
-│   └── images/products/
+│   └── images/products/        # 42 bundled product photographs
 ├── server/
-│   ├── db/            # SQLite / PostgreSQL adapter and seed scripts
-│   ├── middleware/    # auth & admin role middleware
-│   ├── routes/        # auth, products, cart, orders, payments, admin
-│   ├── utils/         # password hashing and JWT helpers
-│   └── index.js       # Express entry point
+│   ├── db/                     # SQLite / PostgreSQL adapter, catalogData, seeder
+│   ├── middleware/             # JWT session & admin role guards
+│   ├── routes/                 # auth, products, cart, orders, payments, admin
+│   ├── utils/                  # scrypt password hashing & cookie helpers
+│   └── index.js                # Express server entry point
 └── src/
-    ├── api/           # frontend API client and guest cart helpers
-    ├── components/    # Header, Hero, ProductCard, CartDrawer, AdminModal, etc.
-    ├── styles/        # base, layout, store, and admin CSS modules
-    └── types/         # shared TypeScript interfaces
+    ├── api/                    # typed API client & guest cart storage
+    ├── context/                # theme, currency, motion, and wishlist context
+    ├── pages/                  # HomePage & StorePage
+    ├── components/
+    │   ├── common/             # InteractiveCanvas, UserAvatar
+    │   ├── layout/             # Header, MenuDrawer, slim Footer
+    │   ├── modals/             # AccountSettings, GeneralSettings, About, Admin, Auth, Product
+    │   └── store/              # HeroBanner, ProductCard, CartDrawer
+    ├── styles/                 # base, home, layout, store, admin stylesheets
+    └── types/                  # shared TypeScript interfaces
 ```
 
-## Run Locally
+## Local Development
 
 ```bash
 npm install
@@ -44,24 +52,6 @@ npm run dev
 ### Production Build
 
 ```bash
-npm run build
+npm install --include=dev && npm run build
 npm start
 ```
-
-Open `http://localhost:4000`.
-
-## Demo Credentials & Test Cards
-
-- **Demo Admin Login:** `admin@knox-store.com` / `AdminKnox2026!`
-- **Stripe Test Card (Success):** `4242 4242 4242 4242` (any future expiry + 3-digit CVC)
-- **Stripe Test Card (Decline):** `4000 0000 0000 0002`
-
-## Environment Variables
-
-See `.env.example`:
-
-- `PORT` — HTTP port (default `4000`)
-- `JWT_SECRET` — Random secret string for signing session cookies
-- `DATABASE_URL` — Optional PostgreSQL URL (leave empty to use local SQLite in `data/knox.db`)
-- `STRIPE_SECRET_KEY` — Optional Stripe test key (`sk_test_...`) to enable hosted Stripe Checkout
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — Optional override for default seeded admin login

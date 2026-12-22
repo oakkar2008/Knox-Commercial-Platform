@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
-import type { AdminOrder, AdminProduct, AdminStats, Brand } from '../types';
-import { adminApi, formatPrice, formatPriceExact } from '../api/client';
+import type { AdminOrder, AdminProduct, AdminStats, Brand } from '../../types';
+import { adminApi } from '../../api/client';
+import { usePreferences } from '../../context/PreferencesContext';
 
 interface AdminModalProps {
   open: boolean;
@@ -16,21 +17,22 @@ const CATEGORIES = [
   'Power & Docks',
   'Audio & Optics',
   'Workstation',
+  'Storage & Drives',
 ];
 
 const STUDIO_IMAGES = [
-  { label: 'Mechanical Keyboard', url: '/images/products/vectr-k01-keyboard.jpg' },
-  { label: 'Wireless Mouse', url: '/images/products/vectr-m4-mouse.jpg' },
-  { label: 'Screwdriver Kit', url: '/images/products/arcus-d88-screwdriver.jpg' },
+  { label: '75% Mechanical Keyboard', url: '/images/products/vectr-k01-keyboard.jpg' },
+  { label: 'Wireless Mechanical Numpad', url: '/images/products/kw-numpad-21.jpg' },
+  { label: 'Ergonomic Wireless Mouse', url: '/images/products/vectr-m4-mouse.jpg' },
   { label: 'Digital Multimeter', url: '/images/products/arcus-t12-multimeter.jpg' },
-  { label: 'Soldering Station', url: '/images/products/arcus-s06-soldering.jpg' },
-  { label: 'GaN Power Station', url: '/images/products/kineta-g140-gan.jpg' },
-  { label: 'Laptop Power Bank', url: '/images/products/kineta-c27-powerbank.jpg' },
-  { label: 'Thunderbolt Hub', url: '/images/products/strata-tb5-hub.jpg' },
-  { label: 'Monitor Light Bar', url: '/images/products/strata-l01-lightbar.jpg' },
+  { label: 'Infrared Thermal Camera', url: '/images/products/bc-thermal-cam.jpg' },
+  { label: 'Hot Air Rework Station', url: '/images/products/bc-hot-air-rework.jpg' },
+  { label: 'Smart Soldering Station', url: '/images/products/arcus-s06-soldering.jpg' },
+  { label: '140W GaN Desk Charger', url: '/images/products/kineta-g140-gan.jpg' },
+  { label: 'Thunderbolt 5 Dock', url: '/images/products/strata-tb5-hub.jpg' },
+  { label: 'Studio Audio Interface', url: '/images/products/sc-audio-interface.jpg' },
   { label: 'Studio Headphones', url: '/images/products/monolith-h90-headphones.jpg' },
-  { label: 'Desk Microphone', url: '/images/products/monolith-m02-microphone.jpg' },
-  { label: 'NVMe Enclosure', url: '/images/products/nordic-a04-nvme.jpg' },
+  { label: 'USB4 NVMe Enclosure', url: '/images/products/nordic-a04-nvme.jpg' },
 ];
 
 export function AdminModal({
@@ -39,6 +41,7 @@ export function AdminModal({
   onClose,
   onCatalogChanged,
 }: AdminModalProps) {
+  const { formatMoney } = usePreferences();
   const [tab, setTab] = useState<'products' | 'orders'>('products');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -110,7 +113,7 @@ export function AdminModal({
     setCategory(CATEGORIES[0]);
     setPriceDollars('');
     setStockCount('20');
-    setBadge('NEW');
+    setBadge('New');
     setImageUrl(STUDIO_IMAGES[0].url);
     setShortDescription('');
     setError(null);
@@ -205,7 +208,7 @@ export function AdminModal({
       <div className="modal modal-xl">
         <div className="panel-head">
           <div>
-            <div className="mono panel-sub">ADMIN CONSOLE</div>
+            <div className="panel-sub">Admin Console</div>
             <h2 className="panel-title">Store Management</h2>
           </div>
           <button
@@ -222,7 +225,7 @@ export function AdminModal({
           <div className="admin-stats-grid">
             <div className="stat-tile">
               <div className="stat-tile-label">Revenue</div>
-              <div className="stat-tile-value">{formatPrice(stats.totalRevenueCents)}</div>
+              <div className="stat-tile-value">{formatMoney(stats.totalRevenueCents)}</div>
             </div>
             <div className="stat-tile">
               <div className="stat-tile-label">Orders</div>
@@ -274,7 +277,11 @@ export function AdminModal({
         </div>
 
         <div className="panel-body panel-body-padded">
-          {error && <div className="alert-error" style={{ marginBottom: 14 }}>{error}</div>}
+          {error && (
+            <div className="alert-error" style={{ marginBottom: 14 }}>
+              {error}
+            </div>
+          )}
 
           {loading ? (
             <div className="profile-status">Loading store data...</div>
@@ -414,7 +421,9 @@ export function AdminModal({
                         id="adm-image-preset"
                         className="form-input"
                         value={
-                          STUDIO_IMAGES.some((img) => img.url === imageUrl) ? imageUrl : ''
+                          STUDIO_IMAGES.some((img) => img.url === imageUrl)
+                            ? imageUrl
+                            : ''
                         }
                         onChange={(e) => {
                           if (e.target.value) setImageUrl(e.target.value);
@@ -466,7 +475,11 @@ export function AdminModal({
                       Cancel
                     </button>
                     <button type="submit" className="btn-primary btn-sm" disabled={saving}>
-                      {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Product'}
+                      {saving
+                        ? 'Saving...'
+                        : editingId
+                        ? 'Save Changes'
+                        : 'Create Product'}
                     </button>
                   </div>
                 </form>
@@ -500,9 +513,9 @@ export function AdminModal({
                             </div>
                           </div>
                         </td>
-                        <td className="mono">{product.brandName}</td>
+                        <td>{product.brandName}</td>
                         <td>{product.category}</td>
-                        <td className="mono">{formatPrice(product.priceCents)}</td>
+                        <td className="mono">{formatMoney(product.priceCents)}</td>
                         <td className="mono">{product.stockCount}</td>
                         <td>
                           <div className="admin-row-actions">
@@ -546,7 +559,7 @@ export function AdminModal({
                     </span>
                   </div>
                   <div className="panel-head-actions">
-                    <span className="mono">{formatPriceExact(order.totalCents)}</span>
+                    <span className="mono">{formatMoney(order.totalCents, true)}</span>
                     <select
                       className="status-select"
                       value={order.status}
@@ -570,15 +583,16 @@ export function AdminModal({
                         <span className="mono panel-sub">({item.productSku})</span>
                       </span>
                       <span className="mono">
-                        {formatPrice(item.unitPriceCents * item.quantity)}
+                        {formatMoney(item.unitPriceCents * item.quantity)}
                       </span>
                     </div>
                   ))}
                   <div className="payment-meta-line">
                     <span>
-                      Payment: <strong>{order.paymentMethod}</strong> · {order.paymentStatus}
+                      Payment: <strong>{order.paymentMethod}</strong> ·{' '}
+                      {order.paymentStatus}
                     </span>
-                    <span className="mono panel-sub">
+                    <span className="panel-sub">
                       {order.shipping.city}, {order.shipping.country}
                     </span>
                   </div>

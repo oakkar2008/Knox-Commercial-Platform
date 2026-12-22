@@ -1,21 +1,24 @@
 import { useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import type { Product } from '../types';
-import { formatPrice } from '../api/client';
+import type { Product } from '../../types';
+import { usePreferences } from '../../context/PreferencesContext';
 
-interface HeroProps {
+interface HeroBannerProps {
   featuredProducts: Product[];
+  totalCount: number;
   onInspectProduct: (product: Product) => void;
   onQuickAdd: (product: Product) => void;
-  onOpenFilters: () => void;
+  onFilterDeals: () => void;
 }
 
-export function Hero({
+export function HeroBanner({
   featuredProducts,
+  totalCount,
   onInspectProduct,
   onQuickAdd,
-  onOpenFilters,
-}: HeroProps) {
+  onFilterDeals,
+}: HeroBannerProps) {
+  const { formatMoney } = usePreferences();
   const [index, setIndex] = useState(0);
   const total = featuredProducts.length;
   const current = featuredProducts[index] ?? featuredProducts[0] ?? null;
@@ -36,29 +39,29 @@ export function Hero({
         <div className="banner-shell">
           <div className="banner-copy">
             <div>
-              <div className="banner-kicker">Featured Hardware</div>
-              <h1 className="hero-title">Workspace &amp; Repair Tools</h1>
+              <div className="banner-kicker">{totalCount} Curated Tech Tools</div>
+              <h1 className="hero-title">Workspace &amp; Bench Hardware</h1>
               <p className="hero-text">
-                Aluminum keyboards, GaN chargers, Thunderbolt docks, studio audio, and
-                bench instruments backed by a 2-year warranty.
+                Aluminum keyboards, GaN power hubs, Thunderbolt docks, studio monitors,
+                and precision electronics diagnostics backed by a 2-year warranty.
               </p>
 
               <div className="hero-buttons">
                 <a href="#catalog" className="btn-primary">
-                  <span>Shop All</span>
+                  <span>Browse Catalog</span>
                   <ArrowRight size={15} className="btn-arrow" />
                 </a>
-                <button type="button" className="btn-secondary" onClick={onOpenFilters}>
-                  Browse Brands
+                <button type="button" className="btn-secondary" onClick={onFilterDeals}>
+                  View Sale Items
                 </button>
               </div>
             </div>
 
             <div className="banner-perks">
-              <span>Free shipping over $250</span>
-              <span>|</span>
+              <span>Free shipping $250+</span>
+              <span>·</span>
               <span>30-day returns</span>
-              <span>|</span>
+              <span>·</span>
               <span>2-year warranty</span>
             </div>
           </div>
@@ -89,7 +92,7 @@ export function Hero({
                 </div>
 
                 <div className="banner-product-actions">
-                  <span className="banner-price">{formatPrice(current.priceCents)}</span>
+                  <span className="banner-price">{formatMoney(current.priceCents)}</span>
                   <button
                     type="button"
                     className="btn-primary btn-sm"
