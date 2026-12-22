@@ -49,6 +49,13 @@ export interface User {
   fullName: string;
   email: string;
   role: string;
+  avatarUrl: string | null;
+  phone: string;
+  addressLine: string;
+  city: string;
+  postalCode: string;
+  country: string;
+  bio: string;
   createdAt: string;
   orderCount?: number;
 }

@@ -56,6 +56,17 @@ async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> 
   return data as T;
 }
 
+export interface ProfileUpdatePayload {
+  fullName: string;
+  avatarUrl?: string | null;
+  phone?: string;
+  addressLine?: string;
+  city?: string;
+  postalCode?: string;
+  country?: string;
+  bio?: string;
+}
+
 export const api = {
   getBrands: () => fetchJson<{ brands: Brand[] }>('/api/brands'),
 
@@ -86,6 +97,7 @@ export const api = {
     fullName: string;
     email: string;
     password: string;
+    rememberMe?: boolean;
     guestCart?: GuestCartItem[];
   }) =>
     fetchJson<{ user: User }>('/api/auth/register', {
@@ -96,6 +108,7 @@ export const api = {
   login: (payload: {
     email: string;
     password: string;
+    rememberMe?: boolean;
     guestCart?: GuestCartItem[];
   }) =>
     fetchJson<{ user: User }>('/api/auth/login', {
@@ -105,10 +118,16 @@ export const api = {
 
   logout: () => fetchJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
 
-  updateProfile: (fullName: string) =>
+  updateProfile: (payload: ProfileUpdatePayload) =>
     fetchJson<{ user: User }>('/api/auth/profile', {
       method: 'PATCH',
-      body: JSON.stringify({ fullName }),
+      body: JSON.stringify(payload),
+    }),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    fetchJson<{ ok: boolean }>('/api/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
     }),
 
   getCart: () => fetchJson<CartResponse>('/api/cart'),
