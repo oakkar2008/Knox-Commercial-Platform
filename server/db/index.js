@@ -8,7 +8,6 @@ const ROOT_DIR = path.resolve(__dirname, '..', '..');
 
 let db = null;
 
-// PostgreSQL uses $1, $2 placeholders instead of ?
 function toPgPlaceholders(sql) {
   let i = 0;
   return sql.replace(/\?/g, () => `$${++i}`);
@@ -97,16 +96,23 @@ class PostgresDB {
   }
 }
 
-async function ensureOrderPaymentColumns(conn) {
-  const columns = [
-    ["payment_method", "TEXT NOT NULL DEFAULT 'Card (Test)'"],
-    ["payment_status", "TEXT NOT NULL DEFAULT 'Paid'"],
-    ["payment_ref", "TEXT"],
+async function runColumnMigrations(conn) {
+  const migrations = [
+    ['orders', 'payment_method', "TEXT NOT NULL DEFAULT 'Card (Test)'"],
+    ['orders', 'payment_status', "TEXT NOT NULL DEFAULT 'Paid'"],
+    ['orders', 'payment_ref', 'TEXT'],
+    ['users', 'avatar_url', 'TEXT'],
+    ['users', 'phone', 'TEXT'],
+    ['users', 'address_line', 'TEXT'],
+    ['users', 'city', 'TEXT'],
+    ['users', 'postal_code', 'TEXT'],
+    ['users', 'country', "TEXT DEFAULT 'United States'"],
+    ['users', 'bio', 'TEXT'],
   ];
 
-  for (const [col, def] of columns) {
+  for (const [table, col, def] of migrations) {
     try {
-      await conn.execRaw(`ALTER TABLE orders ADD COLUMN ${col} ${def};`);
+      await conn.execRaw(`ALTER TABLE ${table} ADD COLUMN ${col} ${def};`);
     } catch {
       // Column already exists
     }
@@ -128,6 +134,13 @@ async function setupTables(conn) {
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'customer',
+      avatar_url TEXT,
+      phone TEXT,
+      address_line TEXT,
+      city TEXT,
+      postal_code TEXT,
+      country TEXT DEFAULT 'United States',
+      bio TEXT,
       created_at ${nowDefault}
     );`,
     `CREATE TABLE IF NOT EXISTS brands (
@@ -209,7 +222,7 @@ async function setupTables(conn) {
     await conn.execRaw(sql);
   }
 
-  await ensureOrderPaymentColumns(conn);
+  await runColumnMigrations(conn);
 }
 
 export async function getDb() {

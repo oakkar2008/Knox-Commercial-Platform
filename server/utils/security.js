@@ -26,11 +26,11 @@ export function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
-export function signToken(user) {
+export function signToken(user, rememberMe = true) {
   return jwt.sign(
     { sub: Number(user.id), email: user.email, role: user.role },
     getSecret(),
-    { expiresIn: '14d' }
+    { expiresIn: rememberMe ? '30d' : '24h' }
   );
 }
 
@@ -38,14 +38,17 @@ export function verifyToken(token) {
   return jwt.verify(token, getSecret());
 }
 
-export function setAuthCookie(res, token) {
-  res.cookie(SESSION_COOKIE, token, {
+export function setAuthCookie(res, token, rememberMe = true) {
+  const options = {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 14 * 24 * 60 * 60 * 1000,
     path: '/',
-  });
+  };
+  if (rememberMe) {
+    options.maxAge = 30 * 24 * 60 * 60 * 1000;
+  }
+  res.cookie(SESSION_COOKIE, token, options);
 }
 
 export function clearAuthCookie(res) {
@@ -63,6 +66,13 @@ export function formatUser(row) {
     fullName: row.full_name,
     email: row.email,
     role: row.role,
+    avatarUrl: row.avatar_url || null,
+    phone: row.phone || '',
+    addressLine: row.address_line || '',
+    city: row.city || '',
+    postalCode: row.postal_code || '',
+    country: row.country || 'United States',
+    bio: row.bio || '',
     createdAt: row.created_at,
   };
 }

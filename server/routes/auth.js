@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db/index.js';
-import { requireAuth } from '../middleware/auth.js';
+import { USER_PUBLIC_COLS, requireAuth } from '../middleware/auth.js';
 import {
   clearAuthCookie,
   formatUser,
@@ -22,13 +22,31 @@ const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(80),
   email: z.string().trim().email('Enter a valid email address').max(120),
   password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+  rememberMe: z.boolean().optional(),
   guestCart: z.array(guestItemSchema).optional(),
 });
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
+  rememberMe: z.boolean().optional(),
   guestCart: z.array(guestItemSchema).optional(),
+});
+
+const profileUpdateSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(80),
+  avatarUrl: z.string().max(450000).nullable().optional(),
+  phone: z.string().trim().max(40).optional(),
+  addressLine: z.string().trim().max(180).optional(),
+  city: z.string().trim().max(80).optional(),
+  postalCode: z.string().trim().max(30).optional(),
+  country: z.string().trim().max(80).optional(),
+  bio: z.string().trim().max(240).optional(),
+});
+
+const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters').max(100),
 });
 
 async function syncGuestCart(db, userId, items) {
@@ -71,7 +89,7 @@ router.post('/register', async (req, res, next) => {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid form data.' });
     }
 
-    const { fullName, password, guestCart } = parsed.data;
+    const { fullName, password, guestCart, rememberMe = true } = parsed.data;
     const email = parsed.data.email.toLowerCase();
     const db = await getDb();
 
@@ -83,12 +101,12 @@ router.post('/register', async (req, res, next) => {
     const created = await db.queryOne(
       `INSERT INTO users (full_name, email, password_hash)
        VALUES (?, ?, ?)
-       RETURNING id, full_name, email, role, created_at`,
+       RETURNING ${USER_PUBLIC_COLS}`,
       [fullName, email, hashPassword(password)]
     );
 
     await syncGuestCart(db, Number(created.id), guestCart);
-    setAuthCookie(res, signToken(created));
+    setAuthCookie(res, signToken(created, rememberMe), rememberMe);
 
     return res.status(201).json({ user: formatUser(created) });
   } catch (err) {
@@ -104,11 +122,11 @@ router.post('/login', async (req, res, next) => {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const { password, guestCart } = parsed.data;
+    const { password, guestCart, rememberMe = true } = parsed.data;
     const db = await getDb();
 
     const userRow = await db.queryOne(
-      'SELECT id, full_name, email, password_hash, role, created_at FROM users WHERE email = ?',
+      `SELECT ${USER_PUBLIC_COLS}, password_hash FROM users WHERE email = ?`,
       [email]
     );
 
@@ -117,7 +135,7 @@ router.post('/login', async (req, res, next) => {
     }
 
     await syncGuestCart(db, Number(userRow.id), guestCart);
-    setAuthCookie(res, signToken(userRow));
+    setAuthCookie(res, signToken(userRow, rememberMe), rememberMe);
 
     return res.json({ user: formatUser(userRow) });
   } catch (err) {
@@ -153,22 +171,81 @@ router.get('/me', async (req, res, next) => {
 
 router.patch('/profile', requireAuth, async (req, res, next) => {
   try {
-    const schema = z.object({
-      fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(80),
-    });
-    const parsed = schema.safeParse(req.body);
+    const parsed = profileUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid name.' });
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid profile fields.',
+      });
     }
 
+    const d = parsed.data;
     const db = await getDb();
+    const current = await db.queryOne(
+      `SELECT ${USER_PUBLIC_COLS} FROM users WHERE id = ?`,
+      [req.user.id]
+    );
+    if (!current) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    const nextAvatar =
+      d.avatarUrl !== undefined ? (d.avatarUrl ? d.avatarUrl : null) : current.avatar_url;
+
     const updated = await db.queryOne(
-      `UPDATE users SET full_name = ? WHERE id = ?
-       RETURNING id, full_name, email, role, created_at`,
-      [parsed.data.fullName, req.user.id]
+      `UPDATE users SET
+         full_name = ?,
+         avatar_url = ?,
+         phone = ?,
+         address_line = ?,
+         city = ?,
+         postal_code = ?,
+         country = ?,
+         bio = ?
+       WHERE id = ?
+       RETURNING ${USER_PUBLIC_COLS}`,
+      [
+        d.fullName,
+        nextAvatar,
+        d.phone ?? current.phone ?? '',
+        d.addressLine ?? current.address_line ?? '',
+        d.city ?? current.city ?? '',
+        d.postalCode ?? current.postal_code ?? '',
+        d.country ?? current.country ?? 'United States',
+        d.bio ?? current.bio ?? '',
+        req.user.id,
+      ]
     );
 
     return res.json({ user: formatUser(updated) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/password', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = passwordChangeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid password input.',
+      });
+    }
+
+    const db = await getDb();
+    const row = await db.queryOne(
+      'SELECT id, password_hash FROM users WHERE id = ?',
+      [req.user.id]
+    );
+    if (!row || !verifyPassword(parsed.data.currentPassword, row.password_hash)) {
+      return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
+
+    await db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
+      hashPassword(parsed.data.newPassword),
+      req.user.id,
+    ]);
+
+    return res.json({ ok: true });
   } catch (err) {
     return next(err);
   }
