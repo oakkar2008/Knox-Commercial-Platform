@@ -104,6 +104,10 @@ export function AboutModal({
               </p>
             </div>
           </div>
+
+          <div className="about-dev-credit">
+            <span>Developer:</span> <strong>Oakkar Thet Kyaw Oo</strong>
+          </div>
         </div>
       </div>
     </div>

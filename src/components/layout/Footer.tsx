@@ -1,28 +1,24 @@
 interface FooterProps {
-  onGoHome: () => void;
   onOpenAbout: () => void;
-  onOpenSettings: () => void;
+  variant?: 'default' | 'dark';
 }
 
-export function Footer({ onGoHome, onOpenAbout, onOpenSettings }: FooterProps) {
+export function Footer({ onOpenAbout, variant = 'default' }: FooterProps) {
   return (
-    <footer className="footer">
-      <div className="container footer-slim-row">
-        <div className="footer-brand-mini">
-          <span className="footer-name">Knox</span>
-          <span className="footer-copy">&copy; {new Date().getFullYear()}</span>
+    <footer className={`footer${variant === 'dark' ? ' footer-home-dark' : ''}`}>
+      <div className="container footer-three-col">
+        <div className="footer-left">
+          &copy; {new Date().getFullYear()} Knox Hardware. All rights reserved.
         </div>
 
-        <div className="footer-slim-links">
-          <button type="button" className="footer-link" onClick={onGoHome}>
-            Home
-          </button>
-          <button type="button" className="footer-link" onClick={onOpenAbout}>
+        <div className="footer-center">
+          <button type="button" className="footer-about-btn" onClick={onOpenAbout}>
             About Us
           </button>
-          <button type="button" className="footer-link" onClick={onOpenSettings}>
-            Settings
-          </button>
+        </div>
+
+        <div className="footer-right">
+          Developer: <strong className="footer-dev-name">Oakkar Thet Kyaw Oo</strong>
         </div>
       </div>
     </footer>

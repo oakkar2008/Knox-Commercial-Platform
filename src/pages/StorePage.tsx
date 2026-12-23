@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Heart, LayoutGrid, Rows3, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
+import { Heart, LayoutGrid, Rows3, SlidersHorizontal, Tag } from 'lucide-react';
 import type { Brand, CategorySummary, Product } from '../types';
 import { usePreferences } from '../context/PreferencesContext';
 import { HeroBanner } from '../components/store/HeroBanner';
@@ -162,7 +162,6 @@ export function StorePage({
                   onSelectCollection(collection === 'new' ? 'all' : 'new')
                 }
               >
-                <Sparkles size={13} />
                 <span>New Arrivals</span>
               </button>
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import type {
   Brand,
@@ -13,6 +13,8 @@ import {
   api,
   buildGuestCart,
   clearGuestCart,
+  optimisticAddProduct,
+  optimisticSetQuantity,
   readGuestCart,
   writeGuestCart,
 } from './api/client';
@@ -215,25 +217,23 @@ export function App() {
     }
   }, [user, refreshAllCatalog, showToast]);
 
-  const featuredProducts = useMemo(() => {
-    const list = allProducts.filter((p) => p.featured);
-    return list.length > 0 ? list : allProducts.slice(0, 4);
-  }, [allProducts]);
-
   const openAuthDrawer = useCallback((mode: 'login' | 'register' = 'login') => {
     setAuthMode(mode);
     setAuthOpen(true);
   }, []);
 
   const handleAddToCart = useCallback(
-    async (product: Product, quantity = 1) => {
+    (product: Product, quantity = 1) => {
       if (user) {
-        try {
-          setCart(await api.addToCart(product.id, quantity));
-          showToast(`Added ${quantity} × ${product.name}`);
-        } catch (err) {
-          showToast(err instanceof Error ? err.message : 'Could not add item.');
-        }
+        setCart((prev) => optimisticAddProduct(prev, product, quantity));
+        showToast(`Added ${quantity} × ${product.name}`);
+        api
+          .addToCart(product.id, quantity)
+          .then((serverCart) => setCart(serverCart))
+          .catch((err) => {
+            api.getCart().then(setCart).catch(() => {});
+            showToast(err instanceof Error ? err.message : 'Could not add item.');
+          });
       } else {
         const current = readGuestCart();
         const found = current.find((item) => item.productId === product.id);
@@ -263,13 +263,16 @@ export function App() {
   );
 
   const handleUpdateQty = useCallback(
-    async (productId: number, quantity: number) => {
+    (productId: number, quantity: number) => {
       if (user) {
-        try {
-          setCart(await api.updateCartItem(productId, quantity));
-        } catch (err) {
-          showToast(err instanceof Error ? err.message : 'Could not update cart.');
-        }
+        setCart((prev) => optimisticSetQuantity(prev, productId, quantity));
+        api
+          .updateCartItem(productId, quantity)
+          .then((serverCart) => setCart(serverCart))
+          .catch((err) => {
+            api.getCart().then(setCart).catch(() => {});
+            showToast(err instanceof Error ? err.message : 'Could not update cart.');
+          });
       } else {
         const current = readGuestCart();
         const updated =
@@ -286,13 +289,15 @@ export function App() {
   );
 
   const handleRemoveItem = useCallback(
-    async (productId: number) => {
+    (productId: number) => {
       if (user) {
-        try {
-          setCart(await api.removeCartItem(productId));
-        } catch {
-          // ignore
-        }
+        setCart((prev) => optimisticSetQuantity(prev, productId, 0));
+        api
+          .removeCartItem(productId)
+          .then((serverCart) => setCart(serverCart))
+          .catch(() => {
+            api.getCart().then(setCart).catch(() => {});
+          });
       } else {
         const updated = readGuestCart().filter((item) => item.productId !== productId);
         writeGuestCart(updated);
@@ -302,13 +307,15 @@ export function App() {
     [user, allProducts]
   );
 
-  const handleClearCart = useCallback(async () => {
+  const handleClearCart = useCallback(() => {
     if (user) {
-      try {
-        setCart(await api.clearCart());
-      } catch {
-        // ignore
-      }
+      setCart(EMPTY_CART);
+      api
+        .clearCart()
+        .then((serverCart) => setCart(serverCart))
+        .catch(() => {
+          api.getCart().then(setCart).catch(() => {});
+        });
     } else {
       clearGuestCart();
       setCart(EMPTY_CART);
@@ -316,8 +323,8 @@ export function App() {
   }, [user]);
 
   const handleBuyNow = useCallback(
-    async (product: Product, quantity: number) => {
-      await handleAddToCart(product, quantity);
+    (product: Product, quantity: number) => {
+      handleAddToCart(product, quantity);
       setActiveProduct(null);
       setCartOpen(true);
     },
@@ -388,9 +395,6 @@ export function App() {
     <div>
       {view === 'home' ? (
         <HomePage
-          featuredProducts={featuredProducts}
-          brands={brands}
-          totalProductCount={allProducts.length || 42}
           user={user}
           authDrawerOpen={authOpen}
           onOpenAuth={openAuthDrawer}
@@ -399,20 +403,12 @@ export function App() {
             setAccountOpen(true);
           }}
           onOpenAdmin={() => setAdminOpen(true)}
+          onOpenAbout={() => setAboutOpen(true)}
           onEnterStore={() => navigateTo('store')}
           onEnterCategory={(category) => {
             resetFilters();
             setSelectedCategory(category);
             navigateTo('store');
-          }}
-          onEnterBrand={(brandSlug) => {
-            resetFilters();
-            setSelectedBrand(brandSlug);
-            navigateTo('store');
-          }}
-          onInspectProductInStore={(product) => {
-            navigateTo('store');
-            setActiveProduct(product);
           }}
         />
       ) : (
@@ -461,11 +457,7 @@ export function App() {
             onAddToCart={handleAddToCart}
           />
 
-          <Footer
-            onGoHome={() => navigateTo('home')}
-            onOpenAbout={() => setAboutOpen(true)}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
+          <Footer onOpenAbout={() => setAboutOpen(true)} />
         </>
       )}
 

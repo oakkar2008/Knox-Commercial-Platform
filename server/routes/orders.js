@@ -9,8 +9,6 @@ import { detectCardBrand, isValidCardNumber } from './payments.js';
 const router = Router();
 router.use(requireAuth);
 
-const WALLET_PROVIDERS = ['KBZPay', 'WavePay', 'PromptPay'];
-
 const orderSchema = z.object({
   shippingName: z.string().trim().min(2, 'Recipient name is required').max(100),
   shippingEmail: z.string().trim().email('Valid email is required').max(120),
@@ -18,12 +16,15 @@ const orderSchema = z.object({
   shippingCity: z.string().trim().min(2, 'City is required').max(80),
   shippingPostal: z.string().trim().min(2, 'Postal code is required').max(30),
   shippingCountry: z.string().trim().min(2, 'Country is required').max(80),
-  paymentType: z.enum(['card', 'wallet_qr', 'cod']).default('card'),
+  paymentType: z
+    .enum(['mastercard', 'visa', 'card', 'paypal', 'cod'])
+    .default('card'),
+  cardHolder: z.string().trim().max(100).optional(),
   cardNumber: z.string().trim().max(25).optional(),
   cardExpiry: z.string().trim().max(10).optional(),
   cardCvc: z.string().trim().max(6).optional(),
-  walletProvider: z.enum(WALLET_PROVIDERS).optional(),
-  walletRef: z.string().trim().max(30).optional(),
+  paypalEmail: z.string().trim().max(120).optional(),
+  contactPhone: z.string().trim().max(40).optional(),
 });
 
 function makeOrderNumber() {
@@ -34,6 +35,14 @@ function makeOrderNumber() {
 
 function resolvePaymentDetails(data) {
   if (data.paymentType === 'cod') {
+    const phone = String(data.contactPhone || '').trim();
+    if (phone.length < 6) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Enter a contact phone number for Cash on Delivery.',
+      };
+    }
     return {
       ok: true,
       status: 200,
@@ -43,22 +52,21 @@ function resolvePaymentDetails(data) {
     };
   }
 
-  if (data.paymentType === 'wallet_qr') {
-    const provider = data.walletProvider || 'KBZPay';
-    const rawRef = String(data.walletRef || '').replace(/[^a-zA-Z0-9_-]/g, '');
-    if (rawRef.length < 4) {
+  if (data.paymentType === 'paypal') {
+    const email = String(data.paypalEmail || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return {
         ok: false,
         status: 400,
-        error: `Enter the last 4-8 digits of your ${provider} transaction reference (or click Fill Demo Ref).`,
+        error: 'Enter a valid PayPal email address.',
       };
     }
     return {
       ok: true,
       status: 200,
-      paymentMethod: `${provider} QR (Demo)`,
+      paymentMethod: `PayPal (${email})`,
       paymentStatus: 'Paid',
-      paymentRef: `qr_${provider.toLowerCase()}_${rawRef.slice(-12)}`,
+      paymentRef: `pp_${crypto.randomBytes(6).toString('hex')}`,
     };
   }
 
@@ -81,22 +89,29 @@ function resolvePaymentDetails(data) {
     return {
       ok: false,
       status: 402,
-      error: 'Your card was declined (Stripe test decline card). Try 4242 4242 4242 4242.',
+      error: 'Card declined (test decline card). Use Fill Demo Card.',
     };
   }
   if (!isValidCardNumber(digits)) {
     return {
       ok: false,
       status: 400,
-      error: 'Invalid card number. Use Stripe test card 4242 4242 4242 4242.',
+      error: 'Invalid card number. Click Fill Demo Card to use a test card.',
     };
   }
 
-  const cardBrand = detectCardBrand(digits);
+  const detected = detectCardBrand(digits);
+  const label =
+    data.paymentType === 'mastercard'
+      ? 'Mastercard'
+      : data.paymentType === 'visa'
+      ? 'Visa'
+      : detected;
+
   return {
     ok: true,
     status: 200,
-    paymentMethod: `${cardBrand} •••• ${digits.slice(-4)} (Test)`,
+    paymentMethod: `${label} •••• ${digits.slice(-4)}`,
     paymentStatus: 'Paid',
     paymentRef: `pi_test_${crypto.randomBytes(8).toString('hex')}`,
   };
@@ -125,7 +140,7 @@ router.get('/', async (req, res, next) => {
         shippingCents: Number(order.shipping_cents),
         taxCents: Number(order.tax_cents),
         totalCents: Number(order.total_cents),
-        paymentMethod: order.payment_method || 'Card (Test)',
+        paymentMethod: order.payment_method || 'Card',
         paymentStatus: order.payment_status || 'Paid',
         paymentRef: order.payment_ref || null,
         shipping: {

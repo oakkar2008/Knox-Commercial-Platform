@@ -678,6 +678,11 @@
   color: var(--green-stock);
 }
 
+.stock-tag.sold-out {
+  color: var(--red-error);
+  font-weight: 600;
+}
+
 .stock-dot {
   width: 6px;
   height: 6px;

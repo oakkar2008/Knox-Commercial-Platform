@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Product } from '../../types';
 import { usePreferences } from '../../context/PreferencesContext';
 
@@ -13,7 +13,6 @@ interface HeroBannerProps {
 
 export function HeroBanner({
   featuredProducts,
-  totalCount,
   onInspectProduct,
   onQuickAdd,
   onFilterDeals,
@@ -39,20 +38,16 @@ export function HeroBanner({
         <div className="banner-shell">
           <div className="banner-copy">
             <div>
-              <div className="banner-kicker">{totalCount} Curated Tech Tools</div>
+              <div className="banner-kicker">Featured Release</div>
               <h1 className="hero-title">Workspace &amp; Bench Hardware</h1>
               <p className="hero-text">
-                Aluminum keyboards, GaN power hubs, Thunderbolt docks, studio monitors,
-                and precision electronics diagnostics backed by a 2-year warranty.
+                CNC aluminum keyboards, GaN desktop chargers, Thunderbolt docks,
+                and electronics repair tools.
               </p>
 
               <div className="hero-buttons">
-                <a href="#catalog" className="btn-primary">
-                  <span>Browse Catalog</span>
-                  <ArrowRight size={15} className="btn-arrow" />
-                </a>
                 <button type="button" className="btn-secondary" onClick={onFilterDeals}>
-                  View Sale Items
+                  Shop Sale Items
                 </button>
               </div>
             </div>

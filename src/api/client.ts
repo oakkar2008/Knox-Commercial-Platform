@@ -4,6 +4,7 @@ import type {
   AdminProduct,
   AdminStats,
   Brand,
+  CartItem,
   CartResponse,
   CategorySummary,
   OAuthConfig,
@@ -11,7 +12,6 @@ import type {
   PaymentType,
   Product,
   User,
-  WalletProvider,
 } from '../types';
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 25000;
@@ -203,12 +203,13 @@ export const api = {
     shippingCity: string;
     shippingPostal: string;
     shippingCountry: string;
-    paymentType?: PaymentType;
+    paymentType: PaymentType;
+    cardHolder?: string;
     cardNumber?: string;
     cardExpiry?: string;
     cardCvc?: string;
-    walletProvider?: WalletProvider;
-    walletRef?: string;
+    paypalEmail?: string;
+    contactPhone?: string;
   }) =>
     fetchJson<{ order: Order }>('/api/orders', {
       method: 'POST',
@@ -329,6 +330,76 @@ export function clearGuestCart(): void {
   }
 }
 
+export function computeCartResponse(items: CartItem[]): CartResponse {
+  const subtotalCents = items.reduce((sum, item) => sum + item.lineTotalCents, 0);
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  const shippingCents =
+    subtotalCents === 0 || subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
+      ? 0
+      : STANDARD_SHIPPING_CENTS;
+  const taxCents = Math.round(subtotalCents * TAX_RATE);
+
+  return {
+    items,
+    summary: {
+      totalItems,
+      subtotalCents,
+      shippingCents,
+      freeShippingThresholdCents: FREE_SHIPPING_THRESHOLD_CENTS,
+      taxCents,
+      totalCents: subtotalCents + shippingCents + taxCents,
+    },
+  };
+}
+
+export function optimisticAddProduct(
+  cart: CartResponse,
+  product: Product,
+  deltaQty: number
+): CartResponse {
+  const found = cart.items.find((i) => i.productId === product.id);
+  const nextItems: CartItem[] = found
+    ? cart.items.map((i) => {
+        if (i.productId !== product.id) return i;
+        const qty = Math.min(product.stockCount, i.quantity + deltaQty);
+        return { ...i, quantity: qty, lineTotalCents: i.priceCents * qty };
+      })
+    : [
+        ...cart.items,
+        {
+          productId: product.id,
+          slug: product.slug,
+          sku: product.sku,
+          name: product.name,
+          category: product.category,
+          brandName: product.brand.name,
+          brandSlug: product.brand.slug,
+          priceCents: product.priceCents,
+          imageUrl: product.imageUrl,
+          stockCount: product.stockCount,
+          quantity: Math.min(product.stockCount, deltaQty),
+          lineTotalCents: product.priceCents * Math.min(product.stockCount, deltaQty),
+        },
+      ];
+  return computeCartResponse(nextItems);
+}
+
+export function optimisticSetQuantity(
+  cart: CartResponse,
+  productId: number,
+  quantity: number
+): CartResponse {
+  const nextItems =
+    quantity <= 0
+      ? cart.items.filter((i) => i.productId !== productId)
+      : cart.items.map((i) => {
+          if (i.productId !== productId) return i;
+          const qty = Math.min(i.stockCount, quantity);
+          return { ...i, quantity: qty, lineTotalCents: i.priceCents * qty };
+        });
+  return computeCartResponse(nextItems);
+}
+
 export function buildGuestCart(entries: GuestCartItem[], products: Product[]): CartResponse {
   const byId = new Map(products.map((p) => [p.id, p]));
   const items = entries
@@ -353,23 +424,5 @@ export function buildGuestCart(entries: GuestCartItem[], products: Product[]): C
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  const subtotalCents = items.reduce((sum, item) => sum + item.lineTotalCents, 0);
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const shippingCents =
-    subtotalCents === 0 || subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
-      ? 0
-      : STANDARD_SHIPPING_CENTS;
-  const taxCents = Math.round(subtotalCents * TAX_RATE);
-
-  return {
-    items,
-    summary: {
-      totalItems,
-      subtotalCents,
-      shippingCents,
-      freeShippingThresholdCents: FREE_SHIPPING_THRESHOLD_CENTS,
-      taxCents,
-      totalCents: subtotalCents + shippingCents + taxCents,
-    },
-  };
+  return computeCartResponse(items);
 }

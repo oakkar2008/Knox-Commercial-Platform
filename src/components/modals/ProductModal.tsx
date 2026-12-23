@@ -39,11 +39,11 @@ export function ProductModal({
   const outOfStock = product.stockCount <= 0;
   const saved = wishlistIds.includes(product.id);
 
-  async function handleAdd() {
+  function handleAdd() {
     if (!product || outOfStock) return;
-    await onAddToCart(product, quantity);
     setAdded(true);
-    window.setTimeout(() => setAdded(false), 1500);
+    onAddToCart(product, quantity);
+    window.setTimeout(() => setAdded(false), 1300);
   }
 
   return (
@@ -106,7 +106,7 @@ export function ProductModal({
                   </span>
                   <span className="stock-tag">
                     <span className="stock-dot" />
-                    {outOfStock ? 'Out of stock' : `${product.stockCount} available`}
+                    {outOfStock ? 'Out of stock' : 'In stock'}
                   </span>
                 </div>
               </div>

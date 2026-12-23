@@ -284,15 +284,11 @@ export function AuthSlideOver({
                 className="home-guest-btn"
                 onClick={onBrowseAsGuest}
               >
-                <span>Browse Commercial Store without logging in</span>
+                <span>Continue as guest</span>
                 <ArrowRight size={15} className="btn-arrow" />
               </button>
             </div>
           )}
-        </div>
-
-        <div className="auth-slideover-foot">
-          <span>You can also link Google or Telegram later in Account Settings.</span>
         </div>
       </aside>
     </div>

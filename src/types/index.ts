@@ -65,8 +65,7 @@ export interface User {
   orderCount?: number;
 }
 
-export type PaymentType = 'card' | 'wallet_qr' | 'cod';
-export type WalletProvider = 'KBZPay' | 'WavePay' | 'PromptPay';
+export type PaymentType = 'mastercard' | 'visa' | 'paypal' | 'cod';
 
 export interface OAuthConfig {
   googleClientId: string | null;

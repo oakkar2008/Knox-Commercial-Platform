@@ -106,7 +106,7 @@ router.post('/', async (req, res, next) => {
     }
 
     const existing = await db.queryOne(
-      'SELECT id, quantity FROM cart_items WHERE user_id = ? AND product_id = ?',
+      'SELECT quantity FROM cart_items WHERE user_id = ? AND product_id = ?',
       [req.user.id, productId]
     );
 
@@ -115,17 +115,13 @@ router.post('/', async (req, res, next) => {
       (existing ? Number(existing.quantity) : 0) + quantity
     );
 
-    if (existing) {
-      await db.execute(
-        'UPDATE cart_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-        [nextQty, existing.id]
-      );
-    } else {
-      await db.execute(
-        'INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)',
-        [req.user.id, productId, nextQty]
-      );
-    }
+    await db.execute(
+      `INSERT INTO cart_items (user_id, product_id, quantity)
+       VALUES (?, ?, ?)
+       ON CONFLICT(user_id, product_id)
+       DO UPDATE SET quantity = ?, updated_at = CURRENT_TIMESTAMP`,
+      [req.user.id, productId, nextQty, nextQty]
+    );
 
     return res.status(201).json(await getUserCart(db, req.user.id));
   } catch (err) {
@@ -155,22 +151,13 @@ router.patch('/:productId', async (req, res, next) => {
       if (!product) return res.status(404).json({ error: 'Product not found.' });
 
       const qty = Math.min(Number(product.stock_count), parsed.data.quantity);
-      const existing = await db.queryOne(
-        'SELECT id FROM cart_items WHERE user_id = ? AND product_id = ?',
-        [req.user.id, productId]
+      await db.execute(
+        `INSERT INTO cart_items (user_id, product_id, quantity)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id, product_id)
+         DO UPDATE SET quantity = ?, updated_at = CURRENT_TIMESTAMP`,
+        [req.user.id, productId, qty, qty]
       );
-
-      if (existing) {
-        await db.execute(
-          'UPDATE cart_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-          [qty, existing.id]
-        );
-      } else {
-        await db.execute(
-          'INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)',
-          [req.user.id, productId, qty]
-        );
-      }
     }
 
     return res.json(await getUserCart(db, req.user.id));

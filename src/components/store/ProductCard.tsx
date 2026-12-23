@@ -27,12 +27,13 @@ export function ProductCard({
       ? Math.round((1 - product.priceCents / product.compareAtCents) * 100)
       : null;
 
-  async function handleAdd() {
+  function handleAdd() {
     if (outOfStock) return;
-    await onAddToCart(product, quantity);
     setAdded(true);
+    const qtyToAdd = quantity;
     setQuantity(1);
-    window.setTimeout(() => setAdded(false), 1400);
+    onAddToCart(product, qtyToAdd);
+    window.setTimeout(() => setAdded(false), 1200);
   }
 
   return (
@@ -100,10 +101,11 @@ export function ProductCard({
               <span className="price-old">{formatMoney(product.compareAtCents)}</span>
             )}
           </div>
-          <span className="stock-tag">
-            <span className="stock-dot" />
-            {outOfStock ? 'Sold out' : `${product.stockCount} left`}
-          </span>
+          {outOfStock ? (
+            <span className="stock-tag sold-out">Sold out</span>
+          ) : product.stockCount <= 3 ? (
+            <span className="stock-tag">Low stock</span>
+          ) : null}
         </div>
 
         <div className="card-buy-row">

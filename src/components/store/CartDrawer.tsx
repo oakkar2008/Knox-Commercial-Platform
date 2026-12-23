@@ -1,27 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Banknote,
   CheckCircle2,
-  CreditCard,
   Lock,
   Minus,
   Plus,
-  QrCode,
   ShoppingBag,
   Trash2,
   X,
 } from 'lucide-react';
-import type {
-  CartResponse,
-  Order,
-  PaymentType,
-  User,
-  WalletProvider,
-} from '../../types';
+import type { CartResponse, Order, PaymentType, User } from '../../types';
 import { api } from '../../api/client';
 import { usePreferences } from '../../context/PreferencesContext';
-import { WalletQrCode } from './WalletQrCode';
+import {
+  CodLogo,
+  MastercardLogo,
+  PayPalLogo,
+  VisaLogo,
+} from './PaymentBrandIcons';
 
 interface CartDrawerProps {
   open: boolean;
@@ -35,8 +31,6 @@ interface CartDrawerProps {
   onOrderCompleted: (order: Order) => void;
   onOpenAccountOrders: () => void;
 }
-
-const WALLET_OPTIONS: WalletProvider[] = ['KBZPay', 'WavePay', 'PromptPay'];
 
 function formatCardDigits(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 16);
@@ -63,7 +57,6 @@ export function CartDrawer({
 }: CartDrawerProps) {
   const { formatMoney } = usePreferences();
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
-  const [stripeEnabled, setStripeEnabled] = useState(false);
 
   const [shippingName, setShippingName] = useState('');
   const [shippingEmail, setShippingEmail] = useState('');
@@ -72,29 +65,27 @@ export function CartDrawer({
   const [shippingPostal, setShippingPostal] = useState('');
   const [shippingCountry, setShippingCountry] = useState('United States');
 
-  const [paymentType, setPaymentType] = useState<PaymentType>('card');
+  const [selectedPayment, setSelectedPayment] = useState<PaymentType | null>(null);
+  const [cardHolder, setCardHolder] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvc, setCardCvc] = useState('');
-
-  const [walletProvider, setWalletProvider] = useState<WalletProvider>('KBZPay');
-  const [walletRef, setWalletRef] = useState('');
+  const [paypalEmail, setPaypalEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
   useEffect(() => {
-    api
-      .getPaymentConfig()
-      .then((res) => setStripeEnabled(res.stripeEnabled))
-      .catch(() => setStripeEnabled(false));
-  }, []);
-
-  useEffect(() => {
     if (user) {
       setShippingName(user.fullName || '');
       setShippingEmail(user.email || '');
+      setCardHolder((prev) => prev || user.fullName || '');
+      setPaypalEmail((prev) =>
+        prev || (user.email.endsWith('.local') ? 'alex.mercer@paypal.com' : user.email)
+      );
+      if (user.phone) setContactPhone((prev) => prev || user.phone);
       if (user.addressLine) setShippingAddress((prev) => prev || user.addressLine);
       if (user.city) setShippingCity((prev) => prev || user.city);
       if (user.postalCode) setShippingPostal((prev) => prev || user.postalCode);
@@ -133,36 +124,32 @@ export function CartDrawer({
     Math.round((summary.subtotalCents / summary.freeShippingThresholdCents) * 100)
   );
 
-  function fillStripeTestCard() {
-    setCardNumber('4242 4242 4242 4242');
-    setCardExpiry('12/28');
-    setCardCvc('424');
+  function selectMethod(method: PaymentType) {
     setError(null);
+    setSelectedPayment((prev) => (prev === method ? null : method));
   }
 
-  function fillDemoWalletRef() {
-    setWalletRef('849206');
+  function fillDemoCard(brand: 'mastercard' | 'visa') {
+    setCardHolder(shippingName || 'Alex Mercer');
+    setCardNumber(
+      brand === 'mastercard' ? '5555 5555 5555 4444' : '4242 4242 4242 4242'
+    );
+    setCardExpiry(brand === 'mastercard' ? '08/28' : '12/28');
+    setCardCvc(brand === 'mastercard' ? '554' : '424');
     setError(null);
   }
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
+    if (!selectedPayment) {
+      setError('Please choose a payment method below.');
+      return;
+    }
+
     setError(null);
     setSubmitting(true);
     try {
-      if (paymentType === 'card' && stripeEnabled && !cardNumber.trim()) {
-        const { url } = await api.createStripeSession({
-          shippingName,
-          shippingEmail,
-          shippingAddress,
-          shippingCity,
-          shippingPostal,
-          shippingCountry,
-        });
-        window.location.href = url;
-        return;
-      }
-
+      const isCard = selectedPayment === 'mastercard' || selectedPayment === 'visa';
       const { order } = await api.createOrder({
         shippingName,
         shippingEmail,
@@ -170,19 +157,19 @@ export function CartDrawer({
         shippingCity,
         shippingPostal,
         shippingCountry,
-        paymentType,
-        cardNumber: paymentType === 'card' ? cardNumber : undefined,
-        cardExpiry: paymentType === 'card' ? cardExpiry : undefined,
-        cardCvc: paymentType === 'card' ? cardCvc : undefined,
-        walletProvider: paymentType === 'wallet_qr' ? walletProvider : undefined,
-        walletRef: paymentType === 'wallet_qr' ? walletRef : undefined,
+        paymentType: selectedPayment,
+        cardHolder: isCard ? cardHolder : undefined,
+        cardNumber: isCard ? cardNumber : undefined,
+        cardExpiry: isCard ? cardExpiry : undefined,
+        cardCvc: isCard ? cardCvc : undefined,
+        paypalEmail: selectedPayment === 'paypal' ? paypalEmail : undefined,
+        contactPhone: selectedPayment === 'cod' ? contactPhone : undefined,
       });
 
       setConfirmedOrder(order);
       setCardNumber('');
       setCardExpiry('');
       setCardCvc('');
-      setWalletRef('');
       setStep('confirmed');
       onOrderCompleted(order);
     } catch (err) {
@@ -219,7 +206,7 @@ export function CartDrawer({
             )}
             <h2 className="panel-title">
               {step === 'cart' && `Shopping Cart (${summary.totalItems})`}
-              {step === 'checkout' && 'Checkout & Payment'}
+              {step === 'checkout' && 'Checkout'}
               {step === 'confirmed' && 'Order Confirmed'}
             </h2>
           </div>
@@ -259,7 +246,7 @@ export function CartDrawer({
                 <div className="cart-empty">
                   <ShoppingBag size={34} strokeWidth={1.5} className="cart-empty-icon" />
                   <div className="cart-empty-title">Your cart is empty</div>
-                  <p>Add tech tools from the store to start your order.</p>
+                  <p>Add hardware from the store to start your order.</p>
                   <button type="button" className="btn-primary" onClick={onClose}>
                     Browse Products
                   </button>
@@ -272,9 +259,7 @@ export function CartDrawer({
                       <div>
                         <div className="cart-row-top">
                           <div>
-                            <div className="mono panel-sub">
-                              {item.brandName} · {item.sku}
-                            </div>
+                            <div className="mono panel-sub">{item.brandName}</div>
                             <div className="cart-row-name">{item.name}</div>
                           </div>
                           <button
@@ -371,15 +356,12 @@ export function CartDrawer({
                   </button>
                 ) : (
                   <div className="checkout-cta">
-                    <div className="alert-info">
-                      Log in or create an account to save your cart and complete checkout.
-                    </div>
                     <button
                       type="button"
-                      className="btn-primary btn-full checkout-cta"
+                      className="btn-primary btn-full"
                       onClick={onRequireAuth}
                     >
-                      Log in / Create Account to Checkout
+                      Log in to Checkout
                     </button>
                   </div>
                 )}
@@ -477,209 +459,251 @@ export function CartDrawer({
               </div>
 
               <div className="form-field">
-                <span className="form-label">Payment Method</span>
+                <span className="form-label">Choose Payment Method</span>
                 <div
-                  className="payment-method-tabs"
+                  className="pay-brand-grid"
                   role="radiogroup"
-                  aria-label="Choose payment method"
+                  aria-label="Payment method"
                 >
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={paymentType === 'card'}
-                    className={`pay-method-tab${paymentType === 'card' ? ' active' : ''}`}
-                    onClick={() => {
-                      setPaymentType('card');
-                      setError(null);
-                    }}
-                  >
-                    <CreditCard size={15} />
-                    <span>Card</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={paymentType === 'wallet_qr'}
-                    className={`pay-method-tab${
-                      paymentType === 'wallet_qr' ? ' active' : ''
+                    aria-checked={selectedPayment === 'mastercard'}
+                    className={`pay-brand-option${
+                      selectedPayment === 'mastercard' ? ' active' : ''
                     }`}
-                    onClick={() => {
-                      setPaymentType('wallet_qr');
-                      setError(null);
-                    }}
+                    onClick={() => selectMethod('mastercard')}
                   >
-                    <QrCode size={15} />
-                    <span>Mobile QR</span>
+                    <MastercardLogo />
+                    <span>Mastercard</span>
                   </button>
 
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={paymentType === 'cod'}
-                    className={`pay-method-tab${paymentType === 'cod' ? ' active' : ''}`}
-                    onClick={() => {
-                      setPaymentType('cod');
-                      setError(null);
-                    }}
+                    aria-checked={selectedPayment === 'visa'}
+                    className={`pay-brand-option${
+                      selectedPayment === 'visa' ? ' active' : ''
+                    }`}
+                    onClick={() => selectMethod('visa')}
                   >
-                    <Banknote size={15} />
-                    <span>Cash / COD</span>
+                    <VisaLogo />
+                    <span>Visa</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selectedPayment === 'paypal'}
+                    className={`pay-brand-option${
+                      selectedPayment === 'paypal' ? ' active' : ''
+                    }`}
+                    onClick={() => selectMethod('paypal')}
+                  >
+                    <PayPalLogo />
+                    <span>PayPal</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selectedPayment === 'cod'}
+                    className={`pay-brand-option${
+                      selectedPayment === 'cod' ? ' active' : ''
+                    }`}
+                    onClick={() => selectMethod('cod')}
+                  >
+                    <CodLogo />
+                    <span>Cash on Delivery</span>
                   </button>
                 </div>
               </div>
 
-              {paymentType === 'card' && (
-                <div className="payment-card-box pay-panel-anim">
+              {(selectedPayment === 'mastercard' || selectedPayment === 'visa') && (
+                <div key={selectedPayment} className="payment-card-box pay-panel-anim">
                   <div className="payment-card-head">
                     <span className="payment-badge">
-                      <CreditCard size={13} />
+                      {selectedPayment === 'mastercard' ? (
+                        <MastercardLogo />
+                      ) : (
+                        <VisaLogo />
+                      )}
                       <span>
-                        {stripeEnabled
-                          ? 'Stripe Checkout Ready'
-                          : 'Credit / Debit Card (Test Mode)'}
+                        {selectedPayment === 'mastercard'
+                          ? 'Mastercard Details'
+                          : 'Visa Card Details'}
                       </span>
                     </span>
-                    {!stripeEnabled && (
+
+                    <div className="panel-head-actions">
                       <button
                         type="button"
                         className="fill-test-btn"
-                        onClick={fillStripeTestCard}
+                        onClick={() => fillDemoCard(selectedPayment)}
                       >
-                        Fill Test Card (4242)
+                        Fill Demo Card
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        className="icon-btn-plain"
+                        onClick={() => setSelectedPayment(null)}
+                        aria-label="Close payment details"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
                   </div>
 
-                  {stripeEnabled ? (
-                    <div className="payment-hint">
-                      You will be redirected to Stripe&apos;s secure Checkout page.
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="card-holder">
+                      Cardholder Name
+                    </label>
+                    <input
+                      id="card-holder"
+                      className="form-input"
+                      required
+                      placeholder="Alex Mercer"
+                      value={cardHolder}
+                      onChange={(e) => setCardHolder(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="card-number">
+                      Card Number
+                    </label>
+                    <input
+                      id="card-number"
+                      className="form-input mono"
+                      inputMode="numeric"
+                      required
+                      placeholder={
+                        selectedPayment === 'mastercard'
+                          ? '5555 5555 5555 4444'
+                          : '4242 4242 4242 4242'
+                      }
+                      value={cardNumber}
+                      onChange={(e) => setCardNumber(formatCardDigits(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="form-grid-2">
+                    <div className="form-field">
+                      <label className="form-label" htmlFor="card-expiry">
+                        Expiry (MM/YY)
+                      </label>
+                      <input
+                        id="card-expiry"
+                        className="form-input mono"
+                        inputMode="numeric"
+                        required
+                        placeholder="12/28"
+                        value={cardExpiry}
+                        onChange={(e) =>
+                          setCardExpiry(formatExpiryInput(e.target.value))
+                        }
+                      />
                     </div>
-                  ) : (
-                    <>
-                      <div className="form-field">
-                        <label className="form-label" htmlFor="card-number">
-                          Card Number
-                        </label>
-                        <input
-                          id="card-number"
-                          className="form-input mono"
-                          inputMode="numeric"
-                          required
-                          placeholder="4242 4242 4242 4242"
-                          value={cardNumber}
-                          onChange={(e) =>
-                            setCardNumber(formatCardDigits(e.target.value))
-                          }
-                        />
-                      </div>
-
-                      <div className="form-grid-2">
-                        <div className="form-field">
-                          <label className="form-label" htmlFor="card-expiry">
-                            Expiry (MM/YY)
-                          </label>
-                          <input
-                            id="card-expiry"
-                            className="form-input mono"
-                            inputMode="numeric"
-                            required
-                            placeholder="12/28"
-                            value={cardExpiry}
-                            onChange={(e) =>
-                              setCardExpiry(formatExpiryInput(e.target.value))
-                            }
-                          />
-                        </div>
-                        <div className="form-field">
-                          <label className="form-label" htmlFor="card-cvc">
-                            CVC
-                          </label>
-                          <input
-                            id="card-cvc"
-                            className="form-input mono"
-                            inputMode="numeric"
-                            required
-                            maxLength={4}
-                            placeholder="424"
-                            value={cardCvc}
-                            onChange={(e) =>
-                              setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4))
-                            }
-                          />
-                        </div>
-                      </div>
-
-                      <div className="payment-hint">
-                        Visa / Mastercard / Amex · Test: 4242 4242 4242 4242 · Decline:
-                        4000 0000 0000 0002
-                      </div>
-                    </>
-                  )}
+                    <div className="form-field">
+                      <label className="form-label" htmlFor="card-cvc">
+                        CVC
+                      </label>
+                      <input
+                        id="card-cvc"
+                        className="form-input mono"
+                        inputMode="numeric"
+                        required
+                        maxLength={4}
+                        placeholder="424"
+                        value={cardCvc}
+                        onChange={(e) =>
+                          setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4))
+                        }
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {paymentType === 'wallet_qr' && (
+              {selectedPayment === 'paypal' && (
                 <div className="payment-card-box pay-panel-anim">
                   <div className="payment-card-head">
-                    <div className="wallet-provider-pills">
-                      {WALLET_OPTIONS.map((provider) => (
-                        <button
-                          key={provider}
-                          type="button"
-                          className={`wallet-pill${
-                            walletProvider === provider ? ' active' : ''
-                          }`}
-                          onClick={() => setWalletProvider(provider)}
-                        >
-                          {provider}
-                        </button>
-                      ))}
-                    </div>
-
+                    <span className="payment-badge">
+                      <PayPalLogo />
+                      <span>PayPal Account</span>
+                    </span>
                     <button
                       type="button"
-                      className="fill-test-btn"
-                      onClick={fillDemoWalletRef}
+                      className="icon-btn-plain"
+                      onClick={() => setSelectedPayment(null)}
+                      aria-label="Close PayPal details"
                     >
-                      Fill Demo Ref
+                      <X size={14} />
                     </button>
                   </div>
 
-                  <WalletQrCode
-                    provider={walletProvider}
-                    amountLabel={formatMoney(summary.totalCents, true)}
-                  />
+                  <div className="social-preset-row">
+                    <button
+                      type="button"
+                      className="social-preset-chip"
+                      onClick={() => setPaypalEmail('alex.mercer@paypal.com')}
+                    >
+                      alex.mercer@paypal.com
+                    </button>
+                  </div>
 
                   <div className="form-field">
-                    <label className="form-label" htmlFor="wallet-ref">
-                      {walletProvider} Transaction Ref (Last 6 digits)
+                    <label className="form-label" htmlFor="paypal-email">
+                      PayPal Email Address
                     </label>
                     <input
-                      id="wallet-ref"
-                      className="form-input mono"
+                      id="paypal-email"
+                      type="email"
+                      className="form-input"
                       required
-                      minLength={4}
-                      maxLength={20}
-                      placeholder="e.g. 849206"
-                      value={walletRef}
-                      onChange={(e) => setWalletRef(e.target.value)}
+                      placeholder="you@example.com"
+                      value={paypalEmail}
+                      onChange={(e) => setPaypalEmail(e.target.value)}
                     />
                   </div>
                 </div>
               )}
 
-              {paymentType === 'cod' && (
+              {selectedPayment === 'cod' && (
                 <div className="payment-card-box pay-panel-anim">
                   <div className="payment-card-head">
                     <span className="payment-badge">
-                      <Banknote size={14} />
-                      <span>Cash on Delivery (Pay Upon Arrival)</span>
+                      <CodLogo />
+                      <span>Cash on Delivery</span>
                     </span>
+                    <button
+                      type="button"
+                      className="icon-btn-plain"
+                      onClick={() => setSelectedPayment(null)}
+                      aria-label="Close Cash on Delivery details"
+                    >
+                      <X size={14} />
+                    </button>
                   </div>
+
+                  <div className="form-field">
+                    <label className="form-label" htmlFor="cod-phone">
+                      Contact Phone for Delivery
+                    </label>
+                    <input
+                      id="cod-phone"
+                      type="tel"
+                      className="form-input"
+                      required
+                      minLength={6}
+                      placeholder="+1 (555) 234-5678"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                    />
+                  </div>
+
                   <div className="cod-summary-note">
-                    No upfront card charge required. Pay the courier in cash or mobile
-                    transfer when your hardware parcel arrives at your shipping address.
+                    Pay in cash when your parcel arrives at your shipping address.
                   </div>
                 </div>
               )}
@@ -699,8 +723,8 @@ export function CartDrawer({
                 <span>
                   {submitting
                     ? 'Confirming Order...'
-                    : paymentType === 'cod'
-                    ? `Place COD Order · ${formatMoney(summary.totalCents, true)}`
+                    : selectedPayment === 'cod'
+                    ? `Place Order · ${formatMoney(summary.totalCents, true)}`
                     : `Pay ${formatMoney(summary.totalCents, true)}`}
                 </span>
               </button>
@@ -713,11 +737,11 @@ export function CartDrawer({
             <div className="confirm-head">
               <CheckCircle2 size={42} strokeWidth={1.6} />
               <div className="mono panel-sub">ORDER {confirmedOrder.orderNumber}</div>
-              <h3>{isCodOrder ? 'COD Order Confirmed' : 'Payment Confirmed'}</h3>
+              <h3>{isCodOrder ? 'Order Confirmed' : 'Payment Confirmed'}</h3>
               <p>
                 {isCodOrder
-                  ? 'Your order is scheduled for dispatch. Payment will be collected upon delivery.'
-                  : 'Your order has been paid and saved to your Knox account.'}
+                  ? 'Your order is confirmed. Payment will be collected upon delivery.'
+                  : 'Your order has been confirmed and saved to your account.'}
               </p>
             </div>
 
@@ -738,14 +762,9 @@ export function CartDrawer({
                   </div>
                 ))}
                 <div className="payment-meta-line">
-                  <span>{confirmedOrder.paymentMethod || 'Card (Test)'}</span>
+                  <span>{confirmedOrder.paymentMethod || 'Card'}</span>
                   <span className="mono">{confirmedOrder.paymentStatus || 'Paid'}</span>
                 </div>
-                {confirmedOrder.paymentRef && (
-                  <div className="mono panel-sub" style={{ marginTop: 4 }}>
-                    Ref: {confirmedOrder.paymentRef}
-                  </div>
-                )}
                 <div className="order-total-row">
                   <span>{isCodOrder ? 'Due on Delivery' : 'Total Paid'}</span>
                   <span className="mono">

@@ -280,120 +280,74 @@
   cursor: pointer;
 }
 
-/* Multi-Method Checkout Selector & Mobile QR */
-.payment-method-tabs {
+/* Brand-Logo Checkout Payment Selector */
+.pay-brand-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.pay-method-tab {
-  height: 42px;
-  padding: 0 10px;
+.pay-brand-option {
+  height: 44px;
+  padding: 0 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
   background: var(--bg-white);
-  color: var(--text-body);
-  font-size: 12.5px;
+  color: var(--text-main);
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  justify-content: flex-start;
+  gap: 9px;
   transition:
     transform 0.16s var(--ease),
     background-color 0.16s ease,
     border-color 0.16s ease,
-    color 0.16s ease;
+    box-shadow 0.16s ease;
 }
 
-.pay-method-tab:hover {
+.pay-brand-option:hover {
+  background: var(--bg-page);
   border-color: var(--text-main);
-  color: var(--text-main);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
-.pay-method-tab.active {
-  background: var(--btn-dark);
-  border-color: var(--btn-dark);
-  color: var(--btn-dark-text);
+.pay-brand-option.active {
+  background: var(--bg-page);
+  border-color: var(--text-main);
+  box-shadow: 0 0 0 1px var(--text-main);
+}
+
+.pay-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .pay-panel-anim {
   animation: fadeUp 0.2s var(--ease);
 }
 
-.wallet-provider-pills {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.wallet-pill {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-white);
-  color: var(--text-body);
-  font-size: 11.5px;
-  font-weight: 600;
-  transition: all 0.15s ease;
-}
-
-.wallet-pill.active {
-  background: var(--btn-dark);
-  border-color: var(--btn-dark);
-  color: var(--btn-dark-text);
-}
-
-.wallet-qr-card {
-  display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-white);
-  border: 1px solid var(--border);
-}
-
-.wallet-qr-svg-box {
-  width: 128px;
-  height: 128px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.wallet-qr-merchant {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.wallet-qr-amount {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-main);
-  margin: 2px 0 6px;
-}
-
-.wallet-qr-note {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
 .cod-summary-note {
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-body);
+}
+
+.about-dev-credit {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.about-dev-credit strong {
+  color: var(--text-main);
 }
 
 /* Account Settings Connected Accounts */
@@ -586,14 +540,8 @@
 }
 
 @media (max-width: 520px) {
-  .payment-method-tabs {
+  .pay-brand-grid {
     grid-template-columns: 1fr;
-  }
-
-  .wallet-qr-card {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
   }
 
   .connection-inline-form {
