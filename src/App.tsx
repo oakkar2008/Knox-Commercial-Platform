@@ -520,6 +520,7 @@ export function App() {
       <AuthSlideOver
         open={authOpen}
         initialMode={authMode}
+        showGuestAction={view === 'home'}
         onClose={() => setAuthOpen(false)}
         onAuthenticated={handleAuthSuccess}
         onBrowseAsGuest={() => {

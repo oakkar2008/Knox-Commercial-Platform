@@ -8,6 +8,7 @@ import { SocialAuthButtons } from './SocialAuthButtons';
 interface AuthSlideOverProps {
   open: boolean;
   initialMode?: 'login' | 'register';
+  showGuestAction?: boolean;
   onClose: () => void;
   onAuthenticated: (user: User, isNewAccount: boolean) => void;
   onBrowseAsGuest: () => void;
@@ -16,6 +17,7 @@ interface AuthSlideOverProps {
 export function AuthSlideOver({
   open,
   initialMode = 'login',
+  showGuestAction = true,
   onClose,
   onAuthenticated,
   onBrowseAsGuest,
@@ -165,15 +167,6 @@ export function AuthSlideOver({
             </div>
           )}
 
-          <SocialAuthButtons
-            mode={mode}
-            rememberMe={rememberMe}
-            onAuthenticated={onAuthenticated}
-            onError={setError}
-          />
-
-          <div className="home-divider">or continue with email</div>
-
           <form onSubmit={handleSubmit} className="home-form">
             {mode === 'register' && (
               <div className="form-field">
@@ -275,16 +268,27 @@ export function AuthSlideOver({
             </button>
           </form>
 
-          <div className="auth-slideover-guest">
-            <button
-              type="button"
-              className="home-guest-btn"
-              onClick={onBrowseAsGuest}
-            >
-              <span>Browse Commercial Store without logging in</span>
-              <ArrowRight size={15} className="btn-arrow" />
-            </button>
-          </div>
+          <div className="home-divider">or continue with</div>
+
+          <SocialAuthButtons
+            mode={mode}
+            rememberMe={rememberMe}
+            onAuthenticated={onAuthenticated}
+            onError={setError}
+          />
+
+          {showGuestAction && (
+            <div className="auth-slideover-guest">
+              <button
+                type="button"
+                className="home-guest-btn"
+                onClick={onBrowseAsGuest}
+              >
+                <span>Browse Commercial Store without logging in</span>
+                <ArrowRight size={15} className="btn-arrow" />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="auth-slideover-foot">
