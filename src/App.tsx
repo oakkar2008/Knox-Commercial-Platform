@@ -23,13 +23,16 @@ import {
   type PriceRange,
   type QuickCollection,
 } from './pages/StorePage';
+import { AuthSlideOver } from './components/auth/AuthSlideOver';
 import { Header } from './components/layout/Header';
 import { MenuDrawer } from './components/layout/MenuDrawer';
 import { Footer } from './components/layout/Footer';
 import { CartDrawer } from './components/store/CartDrawer';
 import { ProductModal } from './components/modals/ProductModal';
-import { AuthModal } from './components/modals/AuthModal';
-import { AccountSettingsModal } from './components/modals/AccountSettingsModal';
+import {
+  AccountSettingsModal,
+  type AccountSettingsTab,
+} from './components/modals/AccountSettingsModal';
 import { GeneralSettingsModal } from './components/modals/GeneralSettingsModal';
 import { AboutModal } from './components/modals/AboutModal';
 import { AdminModal } from './components/modals/AdminModal';
@@ -87,9 +90,7 @@ export function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [accountOpen, setAccountOpen] = useState(false);
-  const [accountTab, setAccountTab] = useState<'profile' | 'security' | 'orders'>(
-    'profile'
-  );
+  const [accountTab, setAccountTab] = useState<AccountSettingsTab>('profile');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -218,6 +219,11 @@ export function App() {
     const list = allProducts.filter((p) => p.featured);
     return list.length > 0 ? list : allProducts.slice(0, 4);
   }, [allProducts]);
+
+  const openAuthDrawer = useCallback((mode: 'login' | 'register' = 'login') => {
+    setAuthMode(mode);
+    setAuthOpen(true);
+  }, []);
 
   const handleAddToCart = useCallback(
     async (product: Product, quantity = 1) => {
@@ -383,10 +389,27 @@ export function App() {
       {view === 'home' ? (
         <HomePage
           featuredProducts={featuredProducts}
+          brands={brands}
           totalProductCount={allProducts.length || 42}
           user={user}
-          onAuthenticated={handleAuthSuccess}
+          authDrawerOpen={authOpen}
+          onOpenAuth={openAuthDrawer}
+          onOpenAccount={() => {
+            setAccountTab('profile');
+            setAccountOpen(true);
+          }}
+          onOpenAdmin={() => setAdminOpen(true)}
           onEnterStore={() => navigateTo('store')}
+          onEnterCategory={(category) => {
+            resetFilters();
+            setSelectedCategory(category);
+            navigateTo('store');
+          }}
+          onEnterBrand={(brandSlug) => {
+            resetFilters();
+            setSelectedBrand(brandSlug);
+            navigateTo('store');
+          }}
           onInspectProductInStore={(product) => {
             navigateTo('store');
             setActiveProduct(product);
@@ -406,7 +429,7 @@ export function App() {
             }}
             onOpenMenu={() => setMenuOpen(true)}
             user={user}
-            onGoToLoginPage={() => navigateTo('home')}
+            onGoToLoginPage={() => openAuthDrawer('login')}
             onOpenAccount={() => {
               setAccountTab('profile');
               setAccountOpen(true);
@@ -464,6 +487,7 @@ export function App() {
         onOpenGeneralSettings={() => setSettingsOpen(true)}
         onOpenAbout={() => setAboutOpen(true)}
         onOpenAdmin={() => setAdminOpen(true)}
+        onOpenLogin={() => openAuthDrawer('login')}
         onLogout={handleLogout}
       />
 
@@ -484,8 +508,7 @@ export function App() {
         onClearCart={handleClearCart}
         onRequireAuth={() => {
           setCartOpen(false);
-          setAuthMode('login');
-          setAuthOpen(true);
+          openAuthDrawer('login');
         }}
         onOrderCompleted={handleOrderDone}
         onOpenAccountOrders={() => {
@@ -494,11 +517,15 @@ export function App() {
         }}
       />
 
-      <AuthModal
+      <AuthSlideOver
         open={authOpen}
         initialMode={authMode}
         onClose={() => setAuthOpen(false)}
         onAuthenticated={handleAuthSuccess}
+        onBrowseAsGuest={() => {
+          setAuthOpen(false);
+          if (view !== 'store') navigateTo('store');
+        }}
       />
 
       <AccountSettingsModal
@@ -507,9 +534,9 @@ export function App() {
         user={user}
         onClose={() => setAccountOpen(false)}
         onLogout={handleLogout}
-        onProfileUpdated={(updated) => {
+        onProfileUpdated={(updated, toastMessage) => {
           setUser(updated);
-          showToast('Account profile saved.');
+          showToast(toastMessage || 'Account updated.');
         }}
       />
 

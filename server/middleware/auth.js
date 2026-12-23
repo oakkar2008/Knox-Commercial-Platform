@@ -2,7 +2,7 @@ import { getDb } from '../db/index.js';
 import { SESSION_COOKIE, formatUser, verifyToken } from '../utils/security.js';
 
 export const USER_PUBLIC_COLS =
-  'id, full_name, email, role, avatar_url, phone, address_line, city, postal_code, country, bio, created_at';
+  'id, full_name, email, role, avatar_url, phone, address_line, city, postal_code, country, bio, auth_provider, google_id, google_email, telegram_id, telegram_username, created_at';
 
 export async function attachUser(req, _res, next) {
   try {

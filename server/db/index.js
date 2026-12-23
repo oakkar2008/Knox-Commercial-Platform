@@ -108,6 +108,11 @@ async function runColumnMigrations(conn) {
     ['users', 'postal_code', 'TEXT'],
     ['users', 'country', "TEXT DEFAULT 'United States'"],
     ['users', 'bio', 'TEXT'],
+    ['users', 'auth_provider', "TEXT NOT NULL DEFAULT 'email'"],
+    ['users', 'google_id', 'TEXT'],
+    ['users', 'google_email', 'TEXT'],
+    ['users', 'telegram_id', 'TEXT'],
+    ['users', 'telegram_username', 'TEXT'],
   ];
 
   for (const [table, col, def] of migrations) {
@@ -141,6 +146,11 @@ async function setupTables(conn) {
       postal_code TEXT,
       country TEXT DEFAULT 'United States',
       bio TEXT,
+      auth_provider TEXT NOT NULL DEFAULT 'email',
+      google_id TEXT,
+      google_email TEXT,
+      telegram_id TEXT,
+      telegram_username TEXT,
       created_at ${nowDefault}
     );`,
     `CREATE TABLE IF NOT EXISTS brands (

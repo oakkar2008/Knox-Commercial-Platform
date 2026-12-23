@@ -9,6 +9,8 @@ import { detectCardBrand, isValidCardNumber } from './payments.js';
 const router = Router();
 router.use(requireAuth);
 
+const WALLET_PROVIDERS = ['KBZPay', 'WavePay', 'PromptPay'];
+
 const orderSchema = z.object({
   shippingName: z.string().trim().min(2, 'Recipient name is required').max(100),
   shippingEmail: z.string().trim().email('Valid email is required').max(120),
@@ -16,15 +18,12 @@ const orderSchema = z.object({
   shippingCity: z.string().trim().min(2, 'City is required').max(80),
   shippingPostal: z.string().trim().min(2, 'Postal code is required').max(30),
   shippingCountry: z.string().trim().min(2, 'Country is required').max(80),
-  cardNumber: z.string().trim().min(13, 'Enter a valid card number').max(25),
-  cardExpiry: z
-    .string()
-    .trim()
-    .regex(/^(0[1-9]|1[0-2])\s*\/\s*\d{2}$/, 'Use MM/YY format for expiry'),
-  cardCvc: z
-    .string()
-    .trim()
-    .regex(/^\d{3,4}$/, 'Enter a 3 or 4 digit CVC'),
+  paymentType: z.enum(['card', 'wallet_qr', 'cod']).default('card'),
+  cardNumber: z.string().trim().max(25).optional(),
+  cardExpiry: z.string().trim().max(10).optional(),
+  cardCvc: z.string().trim().max(6).optional(),
+  walletProvider: z.enum(WALLET_PROVIDERS).optional(),
+  walletRef: z.string().trim().max(30).optional(),
 });
 
 function makeOrderNumber() {
@@ -33,8 +32,74 @@ function makeOrderNumber() {
   return `KNX-${year}-${code}`;
 }
 
-function makeTestPaymentRef() {
-  return `pi_test_${crypto.randomBytes(8).toString('hex')}`;
+function resolvePaymentDetails(data) {
+  if (data.paymentType === 'cod') {
+    return {
+      ok: true,
+      status: 200,
+      paymentMethod: 'Cash on Delivery',
+      paymentStatus: 'Pay on Delivery',
+      paymentRef: `cod_${crypto.randomBytes(5).toString('hex')}`,
+    };
+  }
+
+  if (data.paymentType === 'wallet_qr') {
+    const provider = data.walletProvider || 'KBZPay';
+    const rawRef = String(data.walletRef || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (rawRef.length < 4) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Enter the last 4-8 digits of your ${provider} transaction reference (or click Fill Demo Ref).`,
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      paymentMethod: `${provider} QR (Demo)`,
+      paymentStatus: 'Paid',
+      paymentRef: `qr_${provider.toLowerCase()}_${rawRef.slice(-12)}`,
+    };
+  }
+
+  const cardNumber = String(data.cardNumber || '').trim();
+  const cardExpiry = String(data.cardExpiry || '').trim();
+  const cardCvc = String(data.cardCvc || '').trim();
+
+  if (cardNumber.length < 13) {
+    return { ok: false, status: 400, error: 'Enter a valid card number.' };
+  }
+  if (!/^(0[1-9]|1[0-2])\s*\/\s*\d{2}$/.test(cardExpiry)) {
+    return { ok: false, status: 400, error: 'Use MM/YY format for card expiry.' };
+  }
+  if (!/^\d{3,4}$/.test(cardCvc)) {
+    return { ok: false, status: 400, error: 'Enter a 3 or 4 digit CVC.' };
+  }
+
+  const digits = cardNumber.replace(/\D/g, '');
+  if (digits === '4000000000000002') {
+    return {
+      ok: false,
+      status: 402,
+      error: 'Your card was declined (Stripe test decline card). Try 4242 4242 4242 4242.',
+    };
+  }
+  if (!isValidCardNumber(digits)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Invalid card number. Use Stripe test card 4242 4242 4242 4242.',
+    };
+  }
+
+  const cardBrand = detectCardBrand(digits);
+  return {
+    ok: true,
+    status: 200,
+    paymentMethod: `${cardBrand} •••• ${digits.slice(-4)} (Test)`,
+    paymentStatus: 'Paid',
+    paymentRef: `pi_test_${crypto.randomBytes(8).toString('hex')}`,
+  };
 }
 
 router.get('/', async (req, res, next) => {
@@ -95,22 +160,13 @@ router.post('/', async (req, res, next) => {
     const parsed = orderSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
-        error: parsed.error.issues[0]?.message || 'Please complete shipping and card details.',
+        error: parsed.error.issues[0]?.message || 'Please complete shipping and payment details.',
       });
     }
 
-    const digits = parsed.data.cardNumber.replace(/\D/g, '');
-    // Official Stripe test decline card simulation
-    if (digits === '4000000000000002') {
-      return res.status(402).json({
-        error: 'Your card was declined (Stripe test decline card). Try 4242 4242 4242 4242.',
-      });
-    }
-
-    if (!isValidCardNumber(digits)) {
-      return res.status(400).json({
-        error: 'Invalid card number. Use Stripe test card 4242 4242 4242 4242.',
-      });
+    const payment = resolvePaymentDetails(parsed.data);
+    if (!payment.ok) {
+      return res.status(payment.status).json({ error: payment.error });
     }
 
     const db = await getDb();
@@ -128,10 +184,6 @@ router.post('/', async (req, res, next) => {
     }
 
     const s = parsed.data;
-    const cardBrand = detectCardBrand(digits);
-    const paymentMethod = `${cardBrand} •••• ${digits.slice(-4)} (Test)`;
-    const paymentRef = makeTestPaymentRef();
-
     const order = await db.queryOne(
       `INSERT INTO orders (
          order_number, user_id, status,
@@ -140,7 +192,7 @@ router.post('/', async (req, res, next) => {
          shipping_name, shipping_email, shipping_address,
          shipping_city, shipping_postal, shipping_country
        )
-       VALUES (?, ?, 'Confirmed', ?, ?, ?, ?, ?, 'Paid', ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, 'Confirmed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`,
       [
         makeOrderNumber(),
@@ -149,8 +201,9 @@ router.post('/', async (req, res, next) => {
         cart.summary.shippingCents,
         cart.summary.taxCents,
         cart.summary.totalCents,
-        paymentMethod,
-        paymentRef,
+        payment.paymentMethod,
+        payment.paymentStatus,
+        payment.paymentRef,
         s.shippingName,
         s.shippingEmail,
         s.shippingAddress,

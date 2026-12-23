@@ -73,6 +73,11 @@ export function formatUser(row) {
     postalCode: row.postal_code || '',
     country: row.country || 'United States',
     bio: row.bio || '',
+    authProvider: row.auth_provider || 'email',
+    googleLinked: Boolean(row.google_id),
+    googleEmail: row.google_email || null,
+    telegramLinked: Boolean(row.telegram_id),
+    telegramUsername: row.telegram_username || null,
     createdAt: row.created_at,
   };
 }

@@ -13,7 +13,7 @@ import {
 
 const router = Router();
 
-const guestItemSchema = z.object({
+export const guestItemSchema = z.object({
   productId: z.number().int().positive(),
   quantity: z.number().int().min(1).max(99),
 });
@@ -45,11 +45,11 @@ const profileUpdateSchema = z.object({
 });
 
 const passwordChangeSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required'),
+  currentPassword: z.string().optional(),
   newPassword: z.string().min(8, 'New password must be at least 8 characters').max(100),
 });
 
-async function syncGuestCart(db, userId, items) {
+export async function syncGuestCart(db, userId, items) {
   if (!Array.isArray(items) || items.length === 0) return;
 
   for (const item of items) {
@@ -233,17 +233,26 @@ router.post('/password', requireAuth, async (req, res, next) => {
 
     const db = await getDb();
     const row = await db.queryOne(
-      'SELECT id, password_hash FROM users WHERE id = ?',
+      'SELECT id, password_hash, auth_provider FROM users WHERE id = ?',
       [req.user.id]
     );
-    if (!row || !verifyPassword(parsed.data.currentPassword, row.password_hash)) {
-      return res.status(400).json({ error: 'Current password is incorrect.' });
+    if (!row) {
+      return res.status(404).json({ error: 'Account not found.' });
     }
 
-    await db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
-      hashPassword(parsed.data.newPassword),
-      req.user.id,
-    ]);
+    if (row.auth_provider === 'email') {
+      if (
+        !parsed.data.currentPassword ||
+        !verifyPassword(parsed.data.currentPassword, row.password_hash)
+      ) {
+        return res.status(400).json({ error: 'Current password is incorrect.' });
+      }
+    }
+
+    await db.execute(
+      "UPDATE users SET password_hash = ?, auth_provider = 'email' WHERE id = ?",
+      [hashPassword(parsed.data.newPassword), req.user.id]
+    );
 
     return res.json({ ok: true });
   } catch (err) {

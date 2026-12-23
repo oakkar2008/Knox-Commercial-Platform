@@ -1,13 +1,17 @@
 import type {
+  AdminCustomer,
   AdminOrder,
   AdminProduct,
   AdminStats,
   Brand,
   CartResponse,
   CategorySummary,
+  OAuthConfig,
   Order,
+  PaymentType,
   Product,
   User,
+  WalletProvider,
 } from '../types';
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 25000;
@@ -118,6 +122,47 @@ export const api = {
 
   logout: () => fetchJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
 
+  getOAuthConfig: () => fetchJson<OAuthConfig>('/api/auth/oauth/config'),
+
+  oauthGoogle: (payload: {
+    credential?: string;
+    email?: string;
+    fullName?: string;
+    rememberMe?: boolean;
+    guestCart?: GuestCartItem[];
+  }) =>
+    fetchJson<{ user: User; isNewAccount: boolean }>('/api/auth/oauth/google', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  oauthTelegram: (payload: {
+    widgetData?: Record<string, unknown>;
+    telegramUsername?: string;
+    fullName?: string;
+    rememberMe?: boolean;
+    guestCart?: GuestCartItem[];
+  }) =>
+    fetchJson<{ user: User; isNewAccount: boolean }>('/api/auth/oauth/telegram', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  linkSocialAccount: (
+    payload:
+      | { provider: 'google'; email?: string; credential?: string }
+      | { provider: 'telegram'; telegramUsername?: string; widgetData?: Record<string, unknown> }
+  ) =>
+    fetchJson<{ user: User }>('/api/auth/oauth/link', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  unlinkSocialAccount: (provider: 'google' | 'telegram') =>
+    fetchJson<{ user: User }>(`/api/auth/oauth/link/${provider}`, {
+      method: 'DELETE',
+    }),
+
   updateProfile: (payload: ProfileUpdatePayload) =>
     fetchJson<{ user: User }>('/api/auth/profile', {
       method: 'PATCH',
@@ -158,9 +203,12 @@ export const api = {
     shippingCity: string;
     shippingPostal: string;
     shippingCountry: string;
-    cardNumber: string;
-    cardExpiry: string;
-    cardCvc: string;
+    paymentType?: PaymentType;
+    cardNumber?: string;
+    cardExpiry?: string;
+    cardCvc?: string;
+    walletProvider?: WalletProvider;
+    walletRef?: string;
   }) =>
     fetchJson<{ order: Order }>('/api/orders', {
       method: 'POST',
@@ -245,6 +293,7 @@ export const adminApi = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+  getCustomers: () => fetchJson<{ customers: AdminCustomer[] }>('/api/admin/customers'),
 };
 
 export function readGuestCart(): GuestCartItem[] {

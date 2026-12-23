@@ -321,4 +321,65 @@ router.patch('/orders/:id/status', async (req, res, next) => {
   }
 });
 
+router.get('/customers', async (_req, res, next) => {
+  try {
+    const db = await getDb();
+    const rows = await db.query(`
+      SELECT
+        u.id,
+        u.full_name,
+        u.email,
+        u.role,
+        u.avatar_url,
+        u.phone,
+        u.city,
+        u.country,
+        u.auth_provider,
+        u.google_id,
+        u.google_email,
+        u.telegram_id,
+        u.telegram_username,
+        u.created_at,
+        COALESCE(os.order_count, 0) AS order_count,
+        COALESCE(os.total_spent_cents, 0) AS total_spent_cents
+      FROM users u
+      LEFT JOIN (
+        SELECT
+          user_id,
+          COUNT(*) AS order_count,
+          COALESCE(
+            SUM(CASE WHEN status != 'Cancelled' THEN total_cents ELSE 0 END),
+            0
+          ) AS total_spent_cents
+        FROM orders
+        GROUP BY user_id
+      ) os ON os.user_id = u.id
+      ORDER BY CASE WHEN u.role = 'customer' THEN 0 ELSE 1 END, u.id DESC
+    `);
+
+    return res.json({
+      customers: rows.map((row) => ({
+        id: Number(row.id),
+        fullName: row.full_name,
+        email: row.email,
+        role: row.role,
+        avatarUrl: row.avatar_url || null,
+        phone: row.phone || '',
+        city: row.city || '',
+        country: row.country || 'United States',
+        authProvider: row.auth_provider || 'email',
+        googleLinked: Boolean(row.google_id),
+        googleEmail: row.google_email || null,
+        telegramLinked: Boolean(row.telegram_id),
+        telegramUsername: row.telegram_username || null,
+        orderCount: Number(row.order_count ?? 0),
+        totalSpentCents: Number(row.total_spent_cents ?? 0),
+        createdAt: row.created_at,
+      })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 export default router;

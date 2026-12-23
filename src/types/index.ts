@@ -56,8 +56,23 @@ export interface User {
   postalCode: string;
   country: string;
   bio: string;
+  authProvider?: string;
+  googleLinked?: boolean;
+  googleEmail?: string | null;
+  telegramLinked?: boolean;
+  telegramUsername?: string | null;
   createdAt: string;
   orderCount?: number;
+}
+
+export type PaymentType = 'card' | 'wallet_qr' | 'cod';
+export type WalletProvider = 'KBZPay' | 'WavePay' | 'PromptPay';
+
+export interface OAuthConfig {
+  googleClientId: string | null;
+  telegramBotUsername: string | null;
+  googleLive: boolean;
+  telegramLive: boolean;
 }
 
 export interface CartItem {
@@ -172,4 +187,23 @@ export interface AdminOrder {
     quantity: number;
     unitPriceCents: number;
   }[];
+}
+
+export interface AdminCustomer {
+  id: number;
+  fullName: string;
+  email: string;
+  role: string;
+  avatarUrl: string | null;
+  phone: string;
+  city: string;
+  country: string;
+  authProvider: string;
+  googleLinked: boolean;
+  googleEmail: string | null;
+  telegramLinked: boolean;
+  telegramUsername: string | null;
+  orderCount: number;
+  totalSpentCents: number;
+  createdAt: string;
 }

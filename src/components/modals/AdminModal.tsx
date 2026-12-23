@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
-import type { AdminOrder, AdminProduct, AdminStats, Brand } from '../../types';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import type {
+  AdminCustomer,
+  AdminOrder,
+  AdminProduct,
+  AdminStats,
+  Brand,
+} from '../../types';
 import { adminApi } from '../../api/client';
 import { usePreferences } from '../../context/PreferencesContext';
+import { GoogleIcon, TelegramIcon } from '../auth/ProviderIcons';
+import { UserAvatar } from '../common/UserAvatar';
 
 interface AdminModalProps {
   open: boolean;
@@ -42,10 +50,12 @@ export function AdminModal({
   onCatalogChanged,
 }: AdminModalProps) {
   const { formatMoney } = usePreferences();
-  const [tab, setTab] = useState<'products' | 'orders'>('products');
+  const [tab, setTab] = useState<'products' | 'orders' | 'customers'>('products');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
+  const [customerSearch, setCustomerSearch] = useState('');
   const [statuses, setStatuses] = useState<string[]>([
     'Confirmed',
     'Processing',
@@ -73,14 +83,16 @@ export function AdminModal({
     setLoading(true);
     setError(null);
     try {
-      const [statsRes, productsRes, ordersRes] = await Promise.all([
+      const [statsRes, productsRes, ordersRes, customersRes] = await Promise.all([
         adminApi.getStats(),
         adminApi.getProducts(),
         adminApi.getOrders(),
+        adminApi.getCustomers(),
       ]);
       setStats(statsRes.stats);
       setProducts(productsRes.products);
       setOrders(ordersRes.orders);
+      setCustomers(customersRes.customers);
       if (ordersRes.statuses.length > 0) setStatuses(ordersRes.statuses);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load admin data.');
@@ -102,6 +114,19 @@ export function AdminModal({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q) return customers;
+    return customers.filter(
+      (c) =>
+        c.fullName.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        (c.telegramUsername && c.telegramUsername.toLowerCase().includes(q)) ||
+        (c.phone && c.phone.toLowerCase().includes(q)) ||
+        (c.city && c.city.toLowerCase().includes(q))
+    );
+  }, [customers, customerSearch]);
 
   if (!open) return null;
 
@@ -208,7 +233,7 @@ export function AdminModal({
       <div className="modal modal-xl">
         <div className="panel-head">
           <div>
-            <div className="panel-sub">Admin Console</div>
+            <div className="panel-sub">Admin Console · Restricted Access</div>
             <h2 className="panel-title">Store Management</h2>
           </div>
           <button
@@ -227,18 +252,30 @@ export function AdminModal({
               <div className="stat-tile-label">Revenue</div>
               <div className="stat-tile-value">{formatMoney(stats.totalRevenueCents)}</div>
             </div>
-            <div className="stat-tile">
+            <button
+              type="button"
+              className="stat-tile stat-tile-btn"
+              onClick={() => setTab('orders')}
+            >
               <div className="stat-tile-label">Orders</div>
               <div className="stat-tile-value">{stats.totalOrders}</div>
-            </div>
-            <div className="stat-tile">
+            </button>
+            <button
+              type="button"
+              className="stat-tile stat-tile-btn"
+              onClick={() => setTab('products')}
+            >
               <div className="stat-tile-label">Products</div>
               <div className="stat-tile-value">{stats.totalProducts}</div>
-            </div>
-            <div className="stat-tile">
+            </button>
+            <button
+              type="button"
+              className="stat-tile stat-tile-btn"
+              onClick={() => setTab('customers')}
+            >
               <div className="stat-tile-label">Customers</div>
               <div className="stat-tile-value">{stats.totalCustomers}</div>
-            </div>
+            </button>
             <div className="stat-tile">
               <div className="stat-tile-label">Low Stock</div>
               <div className="stat-tile-value">{stats.lowStockCount}</div>
@@ -266,6 +303,15 @@ export function AdminModal({
             >
               Orders ({orders.length})
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'customers'}
+              className={`tab-btn${tab === 'customers' ? ' active' : ''}`}
+              onClick={() => setTab('customers')}
+            >
+              Customers ({customers.length})
+            </button>
           </div>
 
           {tab === 'products' && (
@@ -273,6 +319,20 @@ export function AdminModal({
               <Plus size={14} />
               <span>Add Product</span>
             </button>
+          )}
+
+          {tab === 'customers' && (
+            <div className="admin-customer-filter">
+              <Search size={14} className="search-icon" />
+              <input
+                type="search"
+                className="admin-filter-input"
+                placeholder="Search name, email, or @telegram..."
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                aria-label="Filter customers"
+              />
+            </div>
           )}
         </div>
 
@@ -543,62 +603,160 @@ export function AdminModal({
                 </table>
               </div>
             </>
-          ) : orders.length === 0 ? (
-            <div className="orders-empty">
-              <div className="cart-empty-title">No customer orders yet</div>
-              <div>Orders placed at checkout will appear here for fulfillment.</div>
-            </div>
-          ) : (
-            orders.map((order) => (
-              <div key={order.id} className="order-card">
-                <div className="order-head">
-                  <div>
-                    <span className="mono">{order.orderNumber}</span>
-                    <span className="order-date">
-                      {order.customerName} ({order.customerEmail})
-                    </span>
-                  </div>
-                  <div className="panel-head-actions">
-                    <span className="mono">{formatMoney(order.totalCents, true)}</span>
-                    <select
-                      className="status-select"
-                      value={order.status}
-                      aria-label={`Order status for ${order.orderNumber}`}
-                      onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                    >
-                      {statuses.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="order-body">
-                  {order.items.map((item, idx) => (
-                    <div key={`${order.id}-${idx}`} className="order-line">
-                      <span>
-                        {item.quantity} × {item.productName}{' '}
-                        <span className="mono panel-sub">({item.productSku})</span>
-                      </span>
-                      <span className="mono">
-                        {formatMoney(item.unitPriceCents * item.quantity)}
+          ) : tab === 'orders' ? (
+            orders.length === 0 ? (
+              <div className="orders-empty">
+                <div className="cart-empty-title">No customer orders yet</div>
+                <div>Orders placed at checkout will appear here for fulfillment.</div>
+              </div>
+            ) : (
+              orders.map((order) => (
+                <div key={order.id} className="order-card">
+                  <div className="order-head">
+                    <div>
+                      <span className="mono">{order.orderNumber}</span>
+                      <span className="order-date">
+                        {order.customerName} ({order.customerEmail})
                       </span>
                     </div>
-                  ))}
-                  <div className="payment-meta-line">
-                    <span>
-                      Payment: <strong>{order.paymentMethod}</strong> ·{' '}
-                      {order.paymentStatus}
-                    </span>
-                    <span className="panel-sub">
-                      {order.shipping.city}, {order.shipping.country}
-                    </span>
+                    <div className="panel-head-actions">
+                      <span className="mono">{formatMoney(order.totalCents, true)}</span>
+                      <select
+                        className="status-select"
+                        value={order.status}
+                        aria-label={`Order status for ${order.orderNumber}`}
+                        onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                      >
+                        {statuses.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="order-body">
+                    {order.items.map((item, idx) => (
+                      <div key={`${order.id}-${idx}`} className="order-line">
+                        <span>
+                          {item.quantity} × {item.productName}{' '}
+                          <span className="mono panel-sub">({item.productSku})</span>
+                        </span>
+                        <span className="mono">
+                          {formatMoney(item.unitPriceCents * item.quantity)}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="payment-meta-line">
+                      <span>
+                        Payment: <strong>{order.paymentMethod}</strong> ·{' '}
+                        {order.paymentStatus}
+                      </span>
+                      <span className="panel-sub">
+                        {order.shipping.city}, {order.shipping.country}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              ))
+            )
+          ) : filteredCustomers.length === 0 ? (
+            <div className="orders-empty">
+              <Users size={28} strokeWidth={1.5} className="cart-empty-icon" />
+              <div className="cart-empty-title">No matching accounts found</div>
+              <div>Registered customer accounts will appear here.</div>
+            </div>
+          ) : (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Contact</th>
+                    <th>Auth &amp; Linked</th>
+                    <th>Location</th>
+                    <th>Orders</th>
+                    <th>Total Spent</th>
+                    <th>Joined</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCustomers.map((customer) => (
+                    <tr key={customer.id}>
+                      <td>
+                        <div className="admin-product-cell">
+                          <UserAvatar
+                            avatarUrl={customer.avatarUrl}
+                            name={customer.fullName}
+                            size={34}
+                          />
+                          <div>
+                            <div className="customer-name-cell">
+                              <span>{customer.fullName}</span>
+                              <span
+                                className={`role-badge${
+                                  customer.role === 'admin' ? ' admin' : ''
+                                }`}
+                              >
+                                {customer.role === 'admin' ? 'Admin' : 'Customer'}
+                              </span>
+                            </div>
+                            <div className="mono panel-sub">ID #{customer.id}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div>{customer.email}</div>
+                        {customer.phone && (
+                          <div className="mono panel-sub">{customer.phone}</div>
+                        )}
+                      </td>
+                      <td>
+                        <div className="customer-provider-badges">
+                          {customer.authProvider === 'email' && (
+                            <span className="provider-mini-badge">Email</span>
+                          )}
+                          {customer.googleLinked && (
+                            <span
+                              className="provider-mini-badge"
+                              title={customer.googleEmail || 'Google linked'}
+                            >
+                              <GoogleIcon size={12} />
+                              <span>Google</span>
+                            </span>
+                          )}
+                          {customer.telegramLinked && (
+                            <span className="provider-mini-badge">
+                              <TelegramIcon size={12} />
+                              <span>@{customer.telegramUsername || 'telegram'}</span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {customer.city
+                          ? `${customer.city}, ${customer.country}`
+                          : customer.country}
+                      </td>
+                      <td className="mono">{customer.orderCount}</td>
+                      <td className="mono">
+                        {formatMoney(customer.totalSpentCents, true)}
+                      </td>
+                      <td className="mono panel-sub">
+                        {customer.createdAt
+                          ? new Date(customer.createdAt).toLocaleDateString('en-US', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>

@@ -1,317 +1,385 @@
-import { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Sparkles } from 'lucide-react';
-import type { Product, User } from '../types';
-import { api, readGuestCart } from '../api/client';
+import { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  LogIn,
+  Shield,
+} from 'lucide-react';
+import type { Brand, Product, User } from '../types';
 import { usePreferences } from '../context/PreferencesContext';
 import { InteractiveCanvas } from '../components/common/InteractiveCanvas';
+import { UserAvatar } from '../components/common/UserAvatar';
 import { KnoxMark } from '../components/layout/Header';
 
 interface HomePageProps {
   featuredProducts: Product[];
+  brands: Brand[];
   totalProductCount: number;
   user: User | null;
-  onAuthenticated: (user: User, isNewAccount: boolean) => void;
+  authDrawerOpen: boolean;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
+  onOpenAccount: () => void;
+  onOpenAdmin: () => void;
   onEnterStore: () => void;
+  onEnterCategory: (category: string) => void;
+  onEnterBrand: (brandSlug: string) => void;
   onInspectProductInStore: (product: Product) => void;
 }
 
+const QUICK_CATEGORIES = [
+  'Input & Control',
+  'Diagnostic Tools',
+  'Power & Docks',
+  'Audio & Optics',
+];
+
 export function HomePage({
   featuredProducts,
+  brands,
   totalProductCount,
   user,
-  onAuthenticated,
+  authDrawerOpen,
+  onOpenAuth,
+  onOpenAccount,
+  onOpenAdmin,
   onEnterStore,
+  onEnterCategory,
+  onEnterBrand,
   onInspectProductInStore,
 }: HomePageProps) {
   const { interactiveEffects, formatMoney } = usePreferences();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const showcaseItems = featuredProducts.slice(0, 4);
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
 
-  const previewItems = featuredProducts.slice(0, 3);
+  useEffect(() => {
+    if (showcaseItems.length <= 1 || authDrawerOpen) return;
+    const timer = window.setInterval(() => {
+      setSpotlightIdx((prev) => (prev + 1) % showcaseItems.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [showcaseItems.length, authDrawerOpen]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-
-    try {
-      const guestCart = readGuestCart();
-      if (mode === 'register') {
-        const { user: created } = await api.register({
-          fullName,
-          email,
-          password,
-          rememberMe,
-          guestCart,
-        });
-        onAuthenticated(created, true);
-      } else {
-        const { user: loggedIn } = await api.login({
-          email,
-          password,
-          rememberMe,
-          guestCart,
-        });
-        onAuthenticated(loggedIn, false);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to authenticate.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const activeSpotlight = showcaseItems[spotlightIdx] ?? showcaseItems[0] ?? null;
+  const brandCount = brands.length || 6;
 
   return (
-    <div className="home-portal">
-      <section className="home-auth-side">
-        <div className="home-top-nav">
-          <button
-            type="button"
-            className="logo-btn"
-            onClick={onEnterStore}
-            aria-label="Enter Knox Store"
-          >
-            <KnoxMark />
-            <span className="knox-wordmark">Knox</span>
-          </button>
+    <div className={`home-full-stage${authDrawerOpen ? ' is-recessed' : ''}`}>
+      <InteractiveCanvas enabled={interactiveEffects} />
 
-          <button type="button" className="home-skip-top" onClick={onEnterStore}>
-            <span>Visit Store</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
+      <header className="home-full-header">
+        <div className="container home-full-nav">
+          <div className="home-nav-left">
+            <button
+              type="button"
+              className="logo-btn home-logo-light"
+              onClick={onEnterStore}
+              aria-label="Enter Knox Store"
+            >
+              <KnoxMark />
+              <span className="knox-wordmark">Knox</span>
+            </button>
 
-        <div className="home-auth-box">
-          {user ? (
-            <div>
-              <h1 className="home-welcome-title">
-                Welcome back, {user.fullName.split(' ')[0]}.
-              </h1>
-              <p className="home-switch-line">
-                You are logged in as <strong>{user.email}</strong>. Ready to browse the
-                catalog or manage your orders?
-              </p>
-              <button
-                type="button"
-                className="home-submit-btn"
-                onClick={onEnterStore}
-              >
-                Continue to Knox Store
-              </button>
-            </div>
-          ) : (
-            <>
-              <h1 className="home-welcome-title">
-                {mode === 'login' ? 'Welcome! Log in here.' : 'Create your account.'}
-              </h1>
-
-              <p className="home-switch-line">
-                {mode === 'login' ? (
-                  <>
-                    Haven&apos;t signed up?{' '}
-                    <button
-                      type="button"
-                      className="home-inline-link"
-                      onClick={() => {
-                        setMode('register');
-                        setError(null);
-                      }}
-                    >
-                      Create an account
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    Already have an account?{' '}
-                    <button
-                      type="button"
-                      className="home-inline-link"
-                      onClick={() => {
-                        setMode('login');
-                        setError(null);
-                      }}
-                    >
-                      Log in
-                    </button>
-                  </>
-                )}
-              </p>
-
-              <form onSubmit={handleSubmit} className="home-form">
-                {error && <div className="alert-error">{error}</div>}
-
-                {mode === 'register' && (
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="home-fullname">
-                      Full name *
-                    </label>
-                    <input
-                      id="home-fullname"
-                      type="text"
-                      className="home-input"
-                      required
-                      minLength={2}
-                      placeholder="Alex Mercer"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                    />
-                  </div>
-                )}
-
-                <div className="form-field">
-                  <label className="form-label" htmlFor="home-email">
-                    Enter email *
-                  </label>
-                  <input
-                    id="home-email"
-                    type="email"
-                    className="home-input"
-                    required
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label className="form-label" htmlFor="home-password">
-                    Enter password *
-                  </label>
-                  <div className="password-wrap">
-                    <input
-                      id="home-password"
-                      type={showPassword ? 'text' : 'password'}
-                      className="home-input"
-                      style={{ paddingRight: 42 }}
-                      required
-                      minLength={mode === 'register' ? 8 : 1}
-                      autoComplete={
-                        mode === 'register' ? 'new-password' : 'current-password'
-                      }
-                      placeholder={
-                        mode === 'register' ? 'At least 8 characters' : 'Your password'
-                      }
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="icon-btn-plain password-toggle"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="home-remember-row">
-                  <label className="home-checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                    />
-                    <span>Remember me</span>
-                  </label>
-
-                  {mode === 'login' && (
-                    <button
-                      type="button"
-                      className="fill-test-btn"
-                      onClick={() => {
-                        setEmail('admin@knox-store.com');
-                        setPassword('AdminKnox2026!');
-                        setError(null);
-                      }}
-                    >
-                      Demo admin
-                    </button>
-                  )}
-                </div>
-
+            <nav className="home-cat-links" aria-label="Hardware departments">
+              {QUICK_CATEGORIES.map((category) => (
                 <button
-                  type="submit"
-                  className="home-submit-btn"
-                  disabled={submitting}
+                  key={category}
+                  type="button"
+                  className="home-cat-link"
+                  onClick={() => onEnterCategory(category)}
                 >
-                  {submitting
-                    ? mode === 'login'
-                      ? 'Logging in...'
-                      : 'Creating account...'
-                    : mode === 'login'
-                    ? 'Log in'
-                    : 'Create account'}
+                  {category}
                 </button>
-              </form>
+              ))}
+            </nav>
+          </div>
 
-              <div className="home-divider">or</div>
+          <div className="home-nav-actions">
+            <button
+              type="button"
+              className="home-ghost-btn"
+              onClick={onEnterStore}
+            >
+              <span>Visit Store</span>
+              <ArrowRight size={14} className="btn-arrow" />
+            </button>
+
+            {user ? (
+              <>
+                {user.role === 'admin' && (
+                  <button
+                    type="button"
+                    className="home-ghost-btn"
+                    onClick={onOpenAdmin}
+                  >
+                    <Shield size={14} />
+                    <span>Admin</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="home-user-pill"
+                  onClick={onOpenAccount}
+                >
+                  <UserAvatar
+                    avatarUrl={user.avatarUrl}
+                    name={user.fullName}
+                    size={26}
+                  />
+                  <span>{user.fullName.split(' ')[0]}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="home-ghost-btn home-signup-link"
+                  onClick={() => onOpenAuth('register')}
+                >
+                  Create account
+                </button>
+                <button
+                  type="button"
+                  className="home-login-cta"
+                  onClick={() => onOpenAuth('login')}
+                >
+                  <LogIn size={15} />
+                  <span>Log in</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="container home-full-main">
+        <div className="home-hero-grid">
+          <div className="home-hero-copy">
+            <div className="home-kicker">KNOX COMMERCIAL STORE</div>
+            <h1 className="home-showcase-title">
+              Workspace hardware, studio audio, and bench tools in one store.
+            </h1>
+            <p className="home-showcase-desc">
+              Explore {totalProductCount || 42} mechanical keyboards, GaN chargers,
+              Thunderbolt docks, and electronics diagnostic instruments across{' '}
+              {brandCount} independent hardware brands. Save your cart, track orders,
+              or browse freely as a guest.
+            </p>
+
+            <div className="home-cta-row">
+              <button
+                type="button"
+                className="home-primary-cta"
+                onClick={onEnterStore}
+              >
+                <span>Explore Commercial Store</span>
+                <ArrowRight size={16} className="btn-arrow" />
+              </button>
+
+              {user ? (
+                <button
+                  type="button"
+                  className="home-secondary-cta"
+                  onClick={onOpenAccount}
+                >
+                  <span>Account &amp; Orders</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="home-secondary-cta"
+                  onClick={() => onOpenAuth('login')}
+                >
+                  <LogIn size={15} />
+                  <span>Log in / Create Account</span>
+                </button>
+              )}
+            </div>
+
+            <dl className="home-metrics-strip">
+              <div className="home-metric-item">
+                <dt>Stocked Catalog</dt>
+                <dd className="mono">{totalProductCount || 42} Tools</dd>
+              </div>
+              <div className="home-metric-item">
+                <dt>Partner Makers</dt>
+                <dd className="mono">{brandCount} Brands</dd>
+              </div>
+              <div className="home-metric-item">
+                <dt>Dispatch Threshold</dt>
+                <dd className="mono">$250+ Free</dd>
+              </div>
+              <div className="home-metric-item">
+                <dt>Coverage</dt>
+                <dd className="mono">2-Year Warranty</dd>
+              </div>
+            </dl>
+          </div>
+
+          {activeSpotlight && (
+            <div className="home-spotlight-card">
+              <div className="home-spotlight-top">
+                <div className="home-spotlight-meta">
+                  <span className="home-spotlight-maker">
+                    {activeSpotlight.brand.name} · {activeSpotlight.brand.origin}
+                  </span>
+                  <span className="mono home-spotlight-sku">{activeSpotlight.sku}</span>
+                </div>
+
+                {showcaseItems.length > 1 && (
+                  <div className="home-spotlight-controls">
+                    <div className="home-spotlight-dots" role="tablist" aria-label="Featured tools">
+                      {showcaseItems.map((item, idx) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={idx === spotlightIdx}
+                          aria-label={`Show ${item.name}`}
+                          className={`home-dot-btn${idx === spotlightIdx ? ' active' : ''}`}
+                          onClick={() => setSpotlightIdx(idx)}
+                        >
+                          0{idx + 1}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="home-spot-arrow"
+                      aria-label="Previous tool"
+                      onClick={() =>
+                        setSpotlightIdx(
+                          (prev) => (prev - 1 + showcaseItems.length) % showcaseItems.length
+                        )
+                      }
+                    >
+                      <ChevronLeft size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="home-spot-arrow"
+                      aria-label="Next tool"
+                      onClick={() =>
+                        setSpotlightIdx((prev) => (prev + 1) % showcaseItems.length)
+                      }
+                    >
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
-                className="home-guest-btn"
-                onClick={onEnterStore}
+                key={activeSpotlight.id}
+                className="home-spotlight-media"
+                onClick={() => onInspectProductInStore(activeSpotlight)}
               >
-                <span>Browse Commercial Store without logging in</span>
-                <ArrowRight size={15} className="btn-arrow" />
+                <img src={activeSpotlight.imageUrl} alt={activeSpotlight.name} />
+                {activeSpotlight.badge && (
+                  <span className="home-spotlight-badge">{activeSpotlight.badge}</span>
+                )}
               </button>
-            </>
+
+              <div className="home-spotlight-foot">
+                <div className="home-spotlight-info">
+                  <div className="home-spotlight-cat">{activeSpotlight.category}</div>
+                  <h2 className="home-spotlight-name">{activeSpotlight.name}</h2>
+                  <p className="home-spotlight-summary">
+                    {activeSpotlight.shortDescription}
+                  </p>
+                </div>
+
+                <div className="home-spotlight-buy">
+                  <span className="mono home-spotlight-price">
+                    {formatMoney(activeSpotlight.priceCents)}
+                  </span>
+                  <button
+                    type="button"
+                    className="home-spotlight-btn"
+                    onClick={() => onInspectProductInStore(activeSpotlight)}
+                  >
+                    <span>Inspect</span>
+                    <ArrowRight size={14} className="btn-arrow" />
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
         </div>
 
-        <div className="home-auth-foot">&copy; {new Date().getFullYear()} Knox Hardware</div>
-      </section>
-
-      <section className="home-showcase-side">
-        <InteractiveCanvas enabled={interactiveEffects} />
-
-        <div className="home-showcase-content">
-          <div className="home-kicker">KNOX COMMERCIAL STORE</div>
-          <h2 className="home-showcase-title">
-            Workspace hardware, studio audio, and bench tools in one store.
-          </h2>
-          <p className="home-showcase-desc">
-            Explore {totalProductCount || 42} mechanical keyboards, GaN chargers,
-            Thunderbolt docks, and electronics diagnostic instruments across six
-            independent hardware brands. Save your cart, track orders, or browse freely
-            as a guest.
-          </p>
-
-          <div className="home-canvas-hint">
-            <Sparkles size={13} />
-            <span>Move or drag across the background to interact</span>
-          </div>
-        </div>
-
-        {previewItems.length > 0 && (
-          <div className="home-preview-deck">
-            {previewItems.map((item) => (
+        {showcaseItems.length > 0 && (
+          <section className="home-deck-section" aria-label="Featured hardware">
+            <div className="home-deck-head">
+              <span className="home-deck-label">Featured Bench &amp; Desk Hardware</span>
               <button
-                key={item.id}
                 type="button"
-                className="home-preview-card"
-                onClick={() => onInspectProductInStore(item)}
+                className="home-deck-all"
+                onClick={onEnterStore}
               >
-                <img src={item.imageUrl} alt={item.name} />
-                <div>
-                  <div className="home-preview-brand">{item.brand.name}</div>
-                  <div className="home-preview-name">{item.name}</div>
-                  <div className="home-preview-price">
-                    {formatMoney(item.priceCents)}
+                <span>View all {totalProductCount || 42} products</span>
+                <ArrowRight size={13} className="btn-arrow" />
+              </button>
+            </div>
+
+            <div className="home-preview-deck">
+              {showcaseItems.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`home-preview-card${idx === spotlightIdx ? ' is-selected' : ''}`}
+                  onMouseEnter={() => setSpotlightIdx(idx)}
+                  onClick={() => onInspectProductInStore(item)}
+                >
+                  <img src={item.imageUrl} alt={item.name} />
+                  <div className="home-preview-card-body">
+                    <div className="home-preview-brand">
+                      <span>{item.brand.name}</span>
+                      <span className="mono">{item.sku}</span>
+                    </div>
+                    <div className="home-preview-name">{item.name}</div>
+                    <div className="home-preview-price">
+                      {formatMoney(item.priceCents)}
+                    </div>
                   </div>
-                </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      <footer className="home-full-footer">
+        <div className="container home-makers-row">
+          <div className="home-makers-list" aria-label="Partner hardware brands">
+            {(brands.length > 0
+              ? brands
+              : [
+                  { slug: 'keywork', name: 'Keywork', origin: 'Tokyo' },
+                  { slug: 'benchcraft', name: 'Benchcraft', origin: 'Munich' },
+                  { slug: 'voltline', name: 'Voltline', origin: 'Shenzhen' },
+                  { slug: 'dockhaus', name: 'Dockhaus', origin: 'Berlin' },
+                  { slug: 'soundcraft', name: 'Soundcraft', origin: 'London' },
+                  { slug: 'coredrive', name: 'CoreDrive', origin: 'Taipei' },
+                ]
+            ).map((brand) => (
+              <button
+                key={brand.slug}
+                type="button"
+                className="home-maker-chip"
+                onClick={() => onEnterBrand(brand.slug)}
+              >
+                <strong>{brand.name}</strong>
+                <span>{brand.origin}</span>
               </button>
             ))}
           </div>
-        )}
-      </section>
+
+          <div className="home-copy-note">
+            &copy; {new Date().getFullYear()} Knox Hardware
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

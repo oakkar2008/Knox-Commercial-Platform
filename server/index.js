@@ -10,6 +10,7 @@ import { getDb } from './db/index.js';
 import { seedDatabase } from './db/seed.js';
 import { attachUser } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
+import oauthRoutes from './routes/oauth.js';
 import productRoutes from './routes/products.js';
 import cartRoutes from './routes/cart.js';
 import orderRoutes from './routes/orders.js';
@@ -46,6 +47,7 @@ async function start() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/auth/oauth', oauthRoutes);
   app.use('/api', productRoutes);
   app.use('/api/cart', cartRoutes);
   app.use('/api/orders', orderRoutes);

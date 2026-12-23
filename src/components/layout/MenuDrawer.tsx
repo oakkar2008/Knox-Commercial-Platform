@@ -27,10 +27,11 @@ interface MenuDrawerProps {
   onGoHomePortal: () => void;
   onGoStore: () => void;
   onFilterWishlist: () => void;
-  onOpenAccountSettings: (tab?: 'profile' | 'security' | 'orders') => void;
+  onOpenAccountSettings: (tab?: 'profile' | 'connections' | 'security' | 'orders') => void;
   onOpenGeneralSettings: () => void;
   onOpenAbout: () => void;
   onOpenAdmin: () => void;
+  onOpenLogin?: () => void;
   onLogout: () => void;
 }
 
@@ -46,6 +47,7 @@ export function MenuDrawer({
   onOpenGeneralSettings,
   onOpenAbout,
   onOpenAdmin,
+  onOpenLogin,
   onLogout,
 }: MenuDrawerProps) {
   const { resolvedTheme, setTheme } = usePreferences();
@@ -160,6 +162,8 @@ export function MenuDrawer({
               onClose();
               if (user) {
                 onOpenAccountSettings('profile');
+              } else if (onOpenLogin) {
+                onOpenLogin();
               } else {
                 onGoHomePortal();
               }
@@ -267,7 +271,11 @@ export function MenuDrawer({
               className="btn-primary btn-sm"
               onClick={() => {
                 onClose();
-                onGoHomePortal();
+                if (onOpenLogin) {
+                  onOpenLogin();
+                } else {
+                  onGoHomePortal();
+                }
               }}
             >
               <LogIn size={14} />
