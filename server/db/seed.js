@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import { hashPassword } from '../utils/security.js';
-import { BRANDS, PRODUCTS } from './catalogData.js';
+import { BRANDS, PRODUCTS } from './catalog.js';
 
 export { BRANDS, PRODUCTS };
 
@@ -89,4 +90,15 @@ export async function seedDatabase(db) {
       ['Knox Admin', adminEmail, hashPassword(adminPassword)]
     );
   }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const { default: dotenv } = await import('dotenv');
+  dotenv.config();
+  const { getDb } = await import('./index.js');
+  const db = await getDb();
+  await seedDatabase(db);
+  const row = await db.queryOne('SELECT COUNT(*) AS count FROM products');
+  console.log(`Seeded ${row?.count ?? 0} products (${db.dialect}).`);
+  process.exit(0);
 }

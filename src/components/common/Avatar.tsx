@@ -1,20 +1,16 @@
-interface UserAvatarProps {
+interface AvatarProps {
   avatarUrl?: string | null;
   name?: string;
   size?: number;
   className?: string;
 }
 
-/**
- * Renders the user's uploaded profile photo when available, or a clean
- * Google-style blank user silhouette avatar when no photo has been set.
- */
-export function UserAvatar({
+export function Avatar({
   avatarUrl,
   name = 'User',
   size = 32,
   className = '',
-}: UserAvatarProps) {
+}: AvatarProps) {
   if (avatarUrl) {
     return (
       <img

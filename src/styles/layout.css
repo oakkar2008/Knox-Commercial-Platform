@@ -118,6 +118,11 @@
   color: var(--text-muted);
 }
 
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .icon-btn-plain {
   background: none;
   border: none;
@@ -140,11 +145,13 @@
   top: calc(100% + 6px);
   left: 0;
   right: 0;
+  max-height: min(350px, 56dvh);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--bg-white);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
   z-index: 60;
   animation: fadeUp 0.16s var(--ease);
 }
@@ -301,7 +308,11 @@
 
 .mobile-search {
   display: none;
-  padding-bottom: 10px;
+  padding-bottom: 9px;
+}
+
+.mobile-search .search-box {
+  height: 38px;
 }
 
 /* 3-Line Menu Slide-Out Left Drawer */

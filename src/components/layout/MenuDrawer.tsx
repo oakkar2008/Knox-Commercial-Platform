@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { User } from '../../types';
 import { usePreferences } from '../../context/PreferencesContext';
-import { UserAvatar } from '../common/UserAvatar';
+import { Avatar } from '../common/Avatar';
 import { KnoxMark } from './Header';
 
 interface MenuDrawerProps {
@@ -90,7 +90,7 @@ export function MenuDrawer({
         </div>
 
         <div className="menu-user-card">
-          <UserAvatar
+          <Avatar
             avatarUrl={user?.avatarUrl}
             name={user?.fullName || 'Guest'}
             size={42}

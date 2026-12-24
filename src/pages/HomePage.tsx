@@ -1,8 +1,8 @@
 import { ArrowRight, LogIn, Shield } from 'lucide-react';
 import type { User } from '../types';
 import { usePreferences } from '../context/PreferencesContext';
-import { InteractiveCanvas } from '../components/common/InteractiveCanvas';
-import { UserAvatar } from '../components/common/UserAvatar';
+import { CanvasBg } from '../components/common/CanvasBg';
+import { Avatar } from '../components/common/Avatar';
 import { Footer } from '../components/layout/Footer';
 import { KnoxMark } from '../components/layout/Header';
 
@@ -38,7 +38,7 @@ export function HomePage({
 
   return (
     <div className={`home-full-stage${authDrawerOpen ? ' is-recessed' : ''}`}>
-      <InteractiveCanvas enabled={interactiveEffects} />
+      <CanvasBg enabled={interactiveEffects} />
 
       <header className="home-full-header">
         <div className="container home-full-nav">
@@ -70,7 +70,7 @@ export function HomePage({
                   className="home-user-pill"
                   onClick={onOpenAccount}
                 >
-                  <UserAvatar
+                  <Avatar
                     avatarUrl={user.avatarUrl}
                     name={user.fullName}
                     size={26}

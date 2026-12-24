@@ -25,7 +25,7 @@ import {
   type PriceRange,
   type QuickCollection,
 } from './pages/StorePage';
-import { AuthSlideOver } from './components/auth/AuthSlideOver';
+import { AuthDrawer } from './components/auth/AuthDrawer';
 import { Header } from './components/layout/Header';
 import { MenuDrawer } from './components/layout/MenuDrawer';
 import { Footer } from './components/layout/Footer';
@@ -528,7 +528,7 @@ export function App() {
         }}
       />
 
-      <AuthSlideOver
+      <AuthDrawer
         open={authOpen}
         initialMode={authMode}
         showGuestAction={view === 'home'}

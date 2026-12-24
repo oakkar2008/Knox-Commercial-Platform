@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Product } from '../../types';
 import { usePreferences } from '../../context/PreferencesContext';
 
-interface HeroBannerProps {
+interface BannerProps {
   featuredProducts: Product[];
   totalCount: number;
   onInspectProduct: (product: Product) => void;
@@ -11,12 +11,12 @@ interface HeroBannerProps {
   onFilterDeals: () => void;
 }
 
-export function HeroBanner({
+export function Banner({
   featuredProducts,
   onInspectProduct,
   onQuickAdd,
   onFilterDeals,
-}: HeroBannerProps) {
+}: BannerProps) {
   const { formatMoney } = usePreferences();
   const [index, setIndex] = useState(0);
   const total = featuredProducts.length;

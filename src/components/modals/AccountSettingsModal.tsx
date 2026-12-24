@@ -3,8 +3,8 @@ import { Camera, Check, Link2, LogOut, Package, Trash2, Unlink, X } from 'lucide
 import type { Order, User } from '../../types';
 import { api } from '../../api/client';
 import { usePreferences } from '../../context/PreferencesContext';
-import { GoogleIcon, TelegramIcon } from '../auth/ProviderIcons';
-import { UserAvatar, resizeAvatarImage } from '../common/UserAvatar';
+import { GoogleIcon, TelegramIcon } from '../auth/SocialIcons';
+import { Avatar, resizeAvatarImage } from '../common/Avatar';
 
 export type AccountSettingsTab = 'profile' | 'connections' | 'security' | 'orders';
 
@@ -316,7 +316,7 @@ export function AccountSettingsModal({
           {tab === 'profile' && (
             <form onSubmit={handleSaveProfile} className="settings-form-stack">
               <div className="avatar-editor-row">
-                <UserAvatar avatarUrl={avatarUrl} name={fullName} size={64} />
+                <Avatar avatarUrl={avatarUrl} name={fullName} size={64} />
                 <div className="avatar-editor-actions">
                   <input
                     ref={fileInputRef}
@@ -397,7 +397,7 @@ export function AccountSettingsModal({
                   <input
                     id="acc-city"
                     className="form-input"
-                    placeholder="San Francisco"
+                    placeholder="City"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                   />
@@ -410,7 +410,7 @@ export function AccountSettingsModal({
                   <input
                     id="acc-postal"
                     className="form-input"
-                    placeholder="94103"
+                    placeholder="Postal code"
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
                   />

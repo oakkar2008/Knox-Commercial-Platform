@@ -14,7 +14,6 @@ function getStripeClient() {
   return new Stripe(key);
 }
 
-// Standard Luhn check for card number validation
 export function isValidCardNumber(rawNumber) {
   const digits = String(rawNumber).replace(/\D/g, '');
   if (digits.length < 13 || digits.length > 19) return false;
@@ -47,7 +46,6 @@ router.get('/config', (_req, res) => {
   });
 });
 
-// Creates a real Stripe Checkout Session when STRIPE_SECRET_KEY is configured
 router.post('/create-checkout-session', requireAuth, async (req, res, next) => {
   try {
     const stripe = getStripeClient();
@@ -136,7 +134,6 @@ router.post('/create-checkout-session', requireAuth, async (req, res, next) => {
   }
 });
 
-// Confirms a paid Stripe Checkout Session on redirect and writes the order to DB
 router.post('/confirm-session', requireAuth, async (req, res, next) => {
   try {
     const stripe = getStripeClient();

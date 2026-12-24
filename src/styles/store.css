@@ -1747,19 +1747,21 @@
 
   .qty-box {
     width: 100%;
-    height: 40px;
-    min-height: 40px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .qty-box button {
-    width: 36px;
+    width: 38px;
   }
 
   .add-btn {
     width: 100%;
-    height: 42px;
-    min-height: 42px;
-    font-size: 13.5px;
+    height: 46px;
+    min-height: 46px;
+    font-size: 14.5px;
+    font-weight: 700;
+    border-radius: 10px;
   }
 
   .detail-media {
@@ -1792,8 +1794,9 @@
 
   .detail-actions .qty-box-lg {
     width: 100%;
-    height: 48px;
-    min-height: 48px;
+    height: 50px;
+    min-height: 50px;
+    border-radius: 10px;
   }
 
   .detail-actions .qty-box-lg button {
@@ -1804,18 +1807,21 @@
     flex: none;
     width: 100%;
     min-width: 0;
-    height: 48px;
-    min-height: 48px;
+    height: 50px;
+    min-height: 50px;
     padding: 0 14px;
-    font-size: 14.5px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 10px;
   }
 
   .detail-actions .btn-secondary {
     grid-column: 1 / -1;
     width: 100%;
-    height: 46px;
-    min-height: 46px;
+    height: 48px;
+    min-height: 48px;
     font-size: 14.5px;
+    border-radius: 10px;
   }
 
   .settings-form-stack .btn-primary {
@@ -1831,23 +1837,26 @@
   }
 
   .card-buy-row {
-    grid-template-columns: 98px minmax(0, 1fr);
-    gap: 8px;
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 9px;
   }
 
   .card-buy-row .qty-box {
-    height: 44px;
-    min-height: 44px;
+    height: 46px;
+    min-height: 46px;
+    border-radius: 10px;
   }
 
   .card-buy-row .qty-box button {
-    width: 32px;
+    width: 33px;
   }
 
   .card-buy-row .add-btn {
-    height: 44px;
-    min-height: 44px;
-    font-size: 14px;
+    height: 46px;
+    min-height: 46px;
+    font-size: 14.5px;
+    font-weight: 700;
+    border-radius: 10px;
   }
 
   .banner-arrow-btn {

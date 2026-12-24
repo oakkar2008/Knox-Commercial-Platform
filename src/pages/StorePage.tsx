@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Heart, LayoutGrid, Rows3, SlidersHorizontal, Tag } from 'lucide-react';
 import type { Brand, CategorySummary, Product } from '../types';
 import { usePreferences } from '../context/PreferencesContext';
-import { HeroBanner } from '../components/store/HeroBanner';
+import { Banner } from '../components/store/Banner';
 import { ProductCard } from '../components/store/ProductCard';
 
 export type PriceRange = 'all' | 'under100' | '100to250' | 'over250';
@@ -120,7 +120,7 @@ export function StorePage({
 
   return (
     <main>
-      <HeroBanner
+      <Banner
         featuredProducts={featuredProducts}
         totalCount={allProducts.length || 42}
         onInspectProduct={onInspectProduct}

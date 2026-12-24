@@ -5,7 +5,7 @@ import { api, readGuestCart } from '../../api/client';
 import { KnoxMark } from '../layout/Header';
 import { SocialAuthButtons } from './SocialAuthButtons';
 
-interface AuthSlideOverProps {
+interface AuthDrawerProps {
   open: boolean;
   initialMode?: 'login' | 'register';
   showGuestAction?: boolean;
@@ -14,14 +14,14 @@ interface AuthSlideOverProps {
   onBrowseAsGuest: () => void;
 }
 
-export function AuthSlideOver({
+export function AuthDrawer({
   open,
   initialMode = 'login',
   showGuestAction = true,
   onClose,
   onAuthenticated,
   onBrowseAsGuest,
-}: AuthSlideOverProps) {
+}: AuthDrawerProps) {
   const [rendered, setRendered] = useState(open);
   const [entered, setEntered] = useState(false);
 
@@ -179,7 +179,7 @@ export function AuthSlideOver({
                   className="home-input"
                   required
                   minLength={2}
-                  placeholder="Alex Mercer"
+                  placeholder="Your full name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                 />
@@ -196,7 +196,7 @@ export function AuthSlideOver({
                 className="home-input"
                 required
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="name@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />

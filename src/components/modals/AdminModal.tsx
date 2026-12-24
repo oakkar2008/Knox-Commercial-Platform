@@ -9,8 +9,8 @@ import type {
 } from '../../types';
 import { adminApi } from '../../api/client';
 import { usePreferences } from '../../context/PreferencesContext';
-import { GoogleIcon, TelegramIcon } from '../auth/ProviderIcons';
-import { UserAvatar } from '../common/UserAvatar';
+import { GoogleIcon, TelegramIcon } from '../auth/SocialIcons';
+import { Avatar } from '../common/Avatar';
 
 interface AdminModalProps {
   open: boolean;
@@ -686,7 +686,7 @@ export function AdminModal({
                     <tr key={customer.id}>
                       <td>
                         <div className="admin-product-cell">
-                          <UserAvatar
+                          <Avatar
                             avatarUrl={customer.avatarUrl}
                             name={customer.fullName}
                             size={34}

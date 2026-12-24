@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { User } from '../../types';
 import { api, readGuestCart } from '../../api/client';
-import { GoogleIcon, TelegramIcon } from './ProviderIcons';
+import { GoogleIcon, TelegramIcon } from './SocialIcons';
 
 interface SocialAuthButtonsProps {
   mode: 'login' | 'register';
@@ -18,10 +18,10 @@ export function SocialAuthButtons({
   onError,
 }: SocialAuthButtonsProps) {
   const [activeProvider, setActiveProvider] = useState<'google' | 'telegram' | null>(null);
-  const [googleEmail, setGoogleEmail] = useState('alex.mercer@gmail.com');
-  const [googleName, setGoogleName] = useState('Alex Mercer');
-  const [telegramHandle, setTelegramHandle] = useState('alex_mercer');
-  const [telegramName, setTelegramName] = useState('Alex Mercer');
+  const [googleEmail, setGoogleEmail] = useState('');
+  const [googleName, setGoogleName] = useState('');
+  const [telegramHandle, setTelegramHandle] = useState('');
+  const [telegramName, setTelegramName] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function handleGoogleSubmit(e: React.FormEvent) {
@@ -103,7 +103,7 @@ export function SocialAuthButtons({
           <div className="social-sheet-head">
             <span className="social-sheet-title">
               <GoogleIcon size={15} />
-              <span>Google Account (Demo OAuth)</span>
+              <span>Continue with Google</span>
             </span>
             <button
               type="button"
@@ -112,29 +112,6 @@ export function SocialAuthButtons({
               aria-label="Close Google prompt"
             >
               <X size={14} />
-            </button>
-          </div>
-
-          <div className="social-preset-row">
-            <button
-              type="button"
-              className="social-preset-chip"
-              onClick={() => {
-                setGoogleEmail('alex.mercer@gmail.com');
-                setGoogleName('Alex Mercer');
-              }}
-            >
-              alex.mercer@gmail.com
-            </button>
-            <button
-              type="button"
-              className="social-preset-chip"
-              onClick={() => {
-                setGoogleEmail('maya.lin@gmail.com');
-                setGoogleName('Maya Lin');
-              }}
-            >
-              maya.lin@gmail.com
             </button>
           </div>
 
@@ -150,12 +127,12 @@ export function SocialAuthButtons({
                 required
                 value={googleEmail}
                 onChange={(e) => setGoogleEmail(e.target.value)}
-                placeholder="you@gmail.com"
+                placeholder="name@gmail.com"
               />
             </div>
             <div className="form-field">
               <label className="form-label" htmlFor="oauth-google-name">
-                Display Name
+                Name
               </label>
               <input
                 id="oauth-google-name"
@@ -171,7 +148,7 @@ export function SocialAuthButtons({
           </div>
 
           <button type="submit" className="btn-primary btn-sm btn-full" disabled={busy}>
-            {busy ? 'Connecting Google...' : `Continue as ${googleName || 'Google User'}`}
+            {busy ? 'Signing in...' : 'Continue'}
           </button>
         </form>
       )}
@@ -181,7 +158,7 @@ export function SocialAuthButtons({
           <div className="social-sheet-head">
             <span className="social-sheet-title">
               <TelegramIcon size={15} />
-              <span>Telegram Login (Demo Bot)</span>
+              <span>Continue with Telegram</span>
             </span>
             <button
               type="button"
@@ -193,33 +170,10 @@ export function SocialAuthButtons({
             </button>
           </div>
 
-          <div className="social-preset-row">
-            <button
-              type="button"
-              className="social-preset-chip"
-              onClick={() => {
-                setTelegramHandle('alex_mercer');
-                setTelegramName('Alex Mercer');
-              }}
-            >
-              @alex_mercer
-            </button>
-            <button
-              type="button"
-              className="social-preset-chip"
-              onClick={() => {
-                setTelegramHandle('knox_maker');
-                setTelegramName('Nyi Oakkar');
-              }}
-            >
-              @knox_maker
-            </button>
-          </div>
-
           <div className="form-grid-2">
             <div className="form-field">
               <label className="form-label" htmlFor="oauth-tg-handle">
-                Telegram Handle
+                Username
               </label>
               <div className="tg-input-wrap">
                 <span className="tg-at-prefix">@</span>
@@ -238,7 +192,7 @@ export function SocialAuthButtons({
             </div>
             <div className="form-field">
               <label className="form-label" htmlFor="oauth-tg-name">
-                Display Name
+                Name
               </label>
               <input
                 id="oauth-tg-name"
@@ -254,9 +208,7 @@ export function SocialAuthButtons({
           </div>
 
           <button type="submit" className="btn-primary btn-sm btn-full" disabled={busy}>
-            {busy
-              ? 'Authorizing Telegram...'
-              : `Authorize @${telegramHandle.replace(/^@+/, '') || 'telegram'}`}
+            {busy ? 'Signing in...' : 'Continue'}
           </button>
         </form>
       )}

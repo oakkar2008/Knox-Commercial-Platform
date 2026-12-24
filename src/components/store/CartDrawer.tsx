@@ -17,7 +17,7 @@ import {
   MastercardLogo,
   PayPalLogo,
   VisaLogo,
-} from './PaymentBrandIcons';
+} from './PaymentIcons';
 
 interface CartDrawerProps {
   open: boolean;
@@ -83,7 +83,7 @@ export function CartDrawer({
       setShippingEmail(user.email || '');
       setCardHolder((prev) => prev || user.fullName || '');
       setPaypalEmail((prev) =>
-        prev || (user.email.endsWith('.local') ? 'alex.mercer@paypal.com' : user.email)
+        prev || (user.email.endsWith('.local') ? '' : user.email)
       );
       if (user.phone) setContactPhone((prev) => prev || user.phone);
       if (user.addressLine) setShippingAddress((prev) => prev || user.addressLine);
@@ -130,7 +130,7 @@ export function CartDrawer({
   }
 
   function fillDemoCard(brand: 'mastercard' | 'visa') {
-    setCardHolder(shippingName || 'Alex Mercer');
+    setCardHolder(shippingName || 'Cardholder');
     setCardNumber(
       brand === 'mastercard' ? '5555 5555 5555 4444' : '4242 4242 4242 4242'
     );
@@ -410,7 +410,7 @@ export function CartDrawer({
                   id="ship-address"
                   className="form-input"
                   required
-                  placeholder="742 Market Street, Suite 400"
+                  placeholder="Street address"
                   value={shippingAddress}
                   onChange={(e) => setShippingAddress(e.target.value)}
                 />
@@ -425,7 +425,7 @@ export function CartDrawer({
                     id="ship-city"
                     className="form-input"
                     required
-                    placeholder="San Francisco"
+                    placeholder="City"
                     value={shippingCity}
                     onChange={(e) => setShippingCity(e.target.value)}
                   />
@@ -438,7 +438,7 @@ export function CartDrawer({
                     id="ship-postal"
                     className="form-input"
                     required
-                    placeholder="94103"
+                    placeholder="Postal code"
                     value={shippingPostal}
                     onChange={(e) => setShippingPostal(e.target.value)}
                   />
@@ -541,7 +541,7 @@ export function CartDrawer({
                         className="fill-test-btn"
                         onClick={() => fillDemoCard(selectedPayment)}
                       >
-                        Fill Demo Card
+                        Use test card
                       </button>
                       <button
                         type="button"
@@ -562,7 +562,7 @@ export function CartDrawer({
                       id="card-holder"
                       className="form-input"
                       required
-                      placeholder="Alex Mercer"
+                      placeholder="Name on card"
                       value={cardHolder}
                       onChange={(e) => setCardHolder(e.target.value)}
                     />
@@ -642,16 +642,6 @@ export function CartDrawer({
                     </button>
                   </div>
 
-                  <div className="social-preset-row">
-                    <button
-                      type="button"
-                      className="social-preset-chip"
-                      onClick={() => setPaypalEmail('alex.mercer@paypal.com')}
-                    >
-                      alex.mercer@paypal.com
-                    </button>
-                  </div>
-
                   <div className="form-field">
                     <label className="form-label" htmlFor="paypal-email">
                       PayPal Email Address
@@ -661,7 +651,7 @@ export function CartDrawer({
                       type="email"
                       className="form-input"
                       required
-                      placeholder="you@example.com"
+                      placeholder="name@email.com"
                       value={paypalEmail}
                       onChange={(e) => setPaypalEmail(e.target.value)}
                     />

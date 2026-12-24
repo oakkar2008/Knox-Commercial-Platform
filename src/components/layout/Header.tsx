@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogIn, Menu, Search, Shield, ShoppingBag, X } from 'lucide-react';
 import type { Product, User } from '../../types';
 import { usePreferences } from '../../context/PreferencesContext';
-import { UserAvatar } from '../common/UserAvatar';
+import { Avatar } from '../common/Avatar';
 
 interface HeaderProps {
   searchQuery: string;
@@ -33,6 +33,28 @@ export function KnoxMark() {
   );
 }
 
+function rankProduct(product: Product, q: string): number {
+  const name = product.name.toLowerCase();
+  const brand = product.brand.name.toLowerCase();
+  const sku = product.sku.toLowerCase();
+  const category = product.category.toLowerCase();
+
+  if (name.startsWith(q) || brand.startsWith(q)) return 4;
+
+  const words = `${name} ${brand}`.split(/[\s/-]+/);
+  if (words.some((w) => w.startsWith(q)) || sku.startsWith(q)) return 3;
+
+  if (name.includes(q) || brand.includes(q) || sku.includes(q) || category.includes(q)) {
+    return 2;
+  }
+
+  if (q.length >= 2 && product.shortDescription.toLowerCase().includes(q)) {
+    return 1;
+  }
+
+  return 0;
+}
+
 export function Header({
   searchQuery,
   onSearchChange,
@@ -50,11 +72,15 @@ export function Header({
 }: HeaderProps) {
   const { formatMoney } = usePreferences();
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const desktopSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+    function handleOutsidePointer(e: PointerEvent) {
+      const target = e.target as Node;
+      const inDesktop = desktopSearchRef.current?.contains(target) ?? false;
+      const inMobile = mobileSearchRef.current?.contains(target) ?? false;
+      if (!inDesktop && !inMobile) {
         setDropdownOpen(false);
       }
     }
@@ -62,27 +88,25 @@ export function Header({
       if (e.key === 'Escape') setDropdownOpen(false);
     }
 
-    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('pointerdown', handleOutsidePointer);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('pointerdown', handleOutsidePointer);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
   const query = searchQuery.trim().toLowerCase();
-  const suggestions = query
-    ? allProducts
-        .filter(
-          (p) =>
-            p.name.toLowerCase().includes(query) ||
-            p.brand.name.toLowerCase().includes(query) ||
-            p.sku.toLowerCase().includes(query) ||
-            p.category.toLowerCase().includes(query) ||
-            p.shortDescription.toLowerCase().includes(query)
-        )
-        .slice(0, 6)
-    : [];
+
+  const suggestions = useMemo(() => {
+    if (!query) return [];
+    return allProducts
+      .map((product) => ({ product, score: rankProduct(product, query) }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map((entry) => entry.product);
+  }, [allProducts, query]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -90,21 +114,22 @@ export function Header({
     onSearchSubmit(searchQuery);
   }
 
-  function renderSearch(isMobile: boolean) {
+  function renderSearch(containerRef: React.RefObject<HTMLDivElement | null>) {
     return (
-      <div className="search-wrap" ref={isMobile ? undefined : searchBoxRef}>
+      <div className="search-wrap" ref={containerRef}>
         <form onSubmit={handleSubmit} className="search-box" role="search">
           <Search size={15} className="search-icon" />
           <input
             type="search"
             className="search-input"
             value={searchQuery}
+            autoComplete="off"
             onFocus={() => setDropdownOpen(true)}
             onChange={(e) => {
               onSearchChange(e.target.value);
               setDropdownOpen(true);
             }}
-            placeholder="Search 40+ tech tools, brands, or categories..."
+            placeholder="Search products or brands..."
             aria-label="Search products"
           />
           {searchQuery && (
@@ -122,11 +147,11 @@ export function Header({
           )}
         </form>
 
-        {!isMobile && dropdownOpen && query.length > 0 && (
+        {dropdownOpen && query.length > 0 && (
           <div className="search-dropdown" role="listbox" aria-label="Search suggestions">
             <div className="search-dropdown-head">
               <span>Products</span>
-              <span>{suggestions.length} shown</span>
+              <span>{suggestions.length} found</span>
             </div>
             {suggestions.length > 0 ? (
               suggestions.map((product) => (
@@ -153,7 +178,7 @@ export function Header({
               ))
             ) : (
               <div className="search-empty">
-                No products found for &ldquo;{searchQuery}&rdquo;.
+                No match for &ldquo;{searchQuery}&rdquo;.
               </div>
             )}
           </div>
@@ -187,7 +212,7 @@ export function Header({
             </button>
           </div>
 
-          <div className="desktop-search">{renderSearch(false)}</div>
+          <div className="desktop-search">{renderSearch(desktopSearchRef)}</div>
 
           <div className="header-actions">
             {user?.role === 'admin' && (
@@ -209,7 +234,7 @@ export function Header({
                 onClick={onOpenAccount}
                 aria-label="Account profile and settings"
               >
-                <UserAvatar
+                <Avatar
                   avatarUrl={user.avatarUrl}
                   name={user.fullName}
                   size={27}
@@ -243,7 +268,7 @@ export function Header({
           </div>
         </div>
 
-        <div className="mobile-search">{renderSearch(true)}</div>
+        <div className="mobile-search">{renderSearch(mobileSearchRef)}</div>
       </div>
     </header>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-interface InteractiveCanvasProps {
+interface CanvasBgProps {
   enabled?: boolean;
 }
 
@@ -26,12 +26,7 @@ interface Ripple {
   alpha: number;
 }
 
-/**
- * Interactive cursor/touch-reactive live canvas background for the Knox Home page.
- * Moving or dragging across the surface creates fluid silver light trails,
- * soft ripple waves, and subtle magnetic connections between floating nodes.
- */
-export function InteractiveCanvas({ enabled = true }: InteractiveCanvasProps) {
+export function CanvasBg({ enabled = true }: CanvasBgProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -151,7 +146,6 @@ export function InteractiveCanvas({ enabled = true }: InteractiveCanvasProps) {
     function render() {
       if (!ctx) return;
 
-      // Deep graphite studio gradient base
       const bg = ctx.createLinearGradient(0, 0, width, height);
       bg.addColorStop(0, '#17191f');
       bg.addColorStop(0.55, '#111217');
@@ -159,7 +153,6 @@ export function InteractiveCanvas({ enabled = true }: InteractiveCanvasProps) {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
 
-      // Soft ambient spotlight following pointer
       if (pointer.active && enabled) {
         const glow = ctx.createRadialGradient(
           pointer.x,
@@ -176,7 +169,6 @@ export function InteractiveCanvas({ enabled = true }: InteractiveCanvasProps) {
         ctx.fillRect(0, 0, width, height);
       }
 
-      // Fluid drag/move trails
       for (let i = trails.length - 1; i >= 0; i--) {
         const t = trails[i];
         t.alpha *= 0.94;
@@ -194,7 +186,6 @@ export function InteractiveCanvas({ enabled = true }: InteractiveCanvasProps) {
         ctx.fill();
       }
 
-      // Expanding tactile ripple rings on click/drag
       for (let i = ripples.length - 1; i >= 0; i--) {
         const r = ripples[i];
         r.radius += 2.6;
@@ -210,7 +201,6 @@ export function InteractiveCanvas({ enabled = true }: InteractiveCanvasProps) {
         ctx.stroke();
       }
 
-      // Update & draw magnetic hardware nodes
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
         if (enabled) {
