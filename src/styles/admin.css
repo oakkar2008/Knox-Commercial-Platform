@@ -556,7 +556,7 @@
   }
 
   .admin-form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-form-span-2,
@@ -566,8 +566,17 @@
 }
 
 @media (max-width: 520px) {
+  .admin-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .pay-brand-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pay-brand-option {
+    height: 46px;
+    min-height: 46px;
   }
 
   .connection-inline-form {
