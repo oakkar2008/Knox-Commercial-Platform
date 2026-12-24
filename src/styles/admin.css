@@ -96,7 +96,8 @@
 /* Admin Dashboard Modal */
 .modal-xl {
   max-width: 1060px;
-  height: 88vh;
+  height: min(88vh, calc(100vh - 32px));
+  height: min(88dvh, calc(100dvh - 24px));
 }
 
 .admin-stats-grid {
@@ -134,16 +135,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  padding: 12px 20px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-white);
+  flex-shrink: 0;
 }
 
 .admin-tab-group {
   display: flex;
   gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-tab-group::-webkit-scrollbar {
+  display: none;
+}
+
+.admin-tab-group .tab-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .admin-form-panel {
@@ -460,7 +475,9 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-page);
-  min-width: 240px;
+  flex: 1 1 200px;
+  max-width: 280px;
+  min-width: 0;
 }
 
 .admin-filter-input {
@@ -515,9 +532,18 @@
 }
 
 @media (max-width: 760px) {
+  .modal-xl {
+    height: calc(100dvh - 20px);
+  }
+
+  .admin-customer-filter {
+    max-width: 100%;
+    width: 100%;
+  }
+
   .admin-stats-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 12px 16px;
+    padding: 10px 14px;
     gap: 8px;
   }
 

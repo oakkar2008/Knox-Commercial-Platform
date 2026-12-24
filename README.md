@@ -1,17 +1,15 @@
 # Knox
 
-Full-stack commercial web platform for workspace hardware, studio audio, and electronics diagnostic tools.
+Full-stack e-commerce web application for workspace hardware, studio audio, and electronics bench instruments.
 
-## Key Features
+## Features
 
-- **Home Portal & Commercial Storefront**: Split Home page (`/` — Log in / Create account, guest store access, store overview, and interactive pointer-reactive `<canvas>` background) plus full Commercial Storefront (`/store`).
-- **42 Hardware Products Across 6 Brands**: Bundled product photography, technical specs, discount badges, saved wishlist items, and live search with instant suggestions.
-- **3-Line Menu (`☰`) & User Settings**:
-  - **Account Settings**: Profile photo upload (with Google-style default silhouette fallback), phone number, default shipping address, delivery bio/notes, password change, and order history.
-  - **General Settings**: Light / Dark / System theme mode, multi-currency display (`USD`, `EUR`, `GBP`, `THB`, `MMK`), compact grid density, and interactive motion preferences.
-  - **About Us**: Store overview, warranty, and fulfillment information.
-- **Persistent Cart & Stripe Checkout**: Guest cart auto-syncs to SQLite / PostgreSQL upon login; supports built-in Stripe Test Mode card validation and hosted Stripe Checkout (`STRIPE_SECRET_KEY`).
-- **Role-Based Admin Console**: Live store revenue & order metrics, full Product CRUD, and customer Order Status management.
+- **Interactive Home Page & Storefront**: Minimal welcome stage (`/`) with a pointer-reactive HTML5 `<canvas>` background and smooth slide-over authentication drawer, paired with the full catalog storefront (`/store`).
+- **42 Hardware Products Across 6 Makers**: Local studio product photography, live search suggestions, category and brand filters, price range filtering, and saved wishlist items.
+- **Email, Google & Telegram Authentication**: Email/password login and registration, Google and Telegram sign-in flows, and account linking/unlinking from Account Settings.
+- **Optimistic Cart & Multi-Method Checkout**: Instant client-side cart updates backed by SQLite (local) or PostgreSQL (production), with guest cart merge on login and checkout support for Mastercard, Visa, PayPal, and Cash on Delivery.
+- **Account & Store Preferences**: Profile photo upload (with default silhouette avatar), default shipping address, Light / Dark / System theme, and multi-currency formatting (`USD`, `EUR`, `GBP`, `THB`, `MMK`).
+- **Admin Console**: Role-protected dashboard (`requireAdmin`) for store metrics, product CRUD, order fulfillment status updates, and registered customer directory.
 
 ## Project Structure
 
@@ -19,27 +17,28 @@ Full-stack commercial web platform for workspace hardware, studio audio, and ele
 knox/
 ├── public/
 │   ├── favicon.svg
-│   └── images/products/        # 42 bundled product photographs
+│   └── images/products/        # 42 product photographs
 ├── server/
-│   ├── db/                     # SQLite / PostgreSQL adapter, catalogData, seeder
-│   ├── middleware/             # JWT session & admin role guards
-│   ├── routes/                 # auth, products, cart, orders, payments, admin
-│   ├── utils/                  # scrypt password hashing & cookie helpers
+│   ├── db/                     # SQLite / PostgreSQL adapter, catalog data, seeder
+│   ├── middleware/             # JWT cookie session & admin role guards
+│   ├── routes/                 # auth, oauth, products, cart, orders, payments, admin
+│   ├── utils/                  # scrypt password hashing & token helpers
 │   └── index.js                # Express server entry point
 └── src/
-    ├── api/                    # typed API client & guest cart storage
-    ├── context/                # theme, currency, motion, and wishlist context
+    ├── api/                    # typed API client & optimistic cart helpers
+    ├── context/                # theme, currency, motion, and wishlist state
     ├── pages/                  # HomePage & StorePage
     ├── components/
+    │   ├── auth/               # AuthSlideOver, SocialAuthButtons, ProviderIcons
     │   ├── common/             # InteractiveCanvas, UserAvatar
-    │   ├── layout/             # Header, MenuDrawer, slim Footer
-    │   ├── modals/             # AccountSettings, GeneralSettings, About, Admin, Auth, Product
-    │   └── store/              # HeroBanner, ProductCard, CartDrawer
+    │   ├── layout/             # Header, MenuDrawer, Footer
+    │   ├── modals/             # AccountSettings, GeneralSettings, About, Admin, Product
+    │   └── store/              # HeroBanner, ProductCard, CartDrawer, PaymentBrandIcons
     ├── styles/                 # base, home, layout, store, admin stylesheets
-    └── types/                  # shared TypeScript interfaces
+    └── types/                  # TypeScript interfaces
 ```
 
-## Local Development
+## Local Setup
 
 ```bash
 npm install
@@ -49,9 +48,13 @@ npm run dev
 - Frontend dev server: `http://localhost:5173`
 - Backend API server: `http://localhost:4000`
 
-### Production Build
+## Production Build
 
 ```bash
 npm install --include=dev && npm run build
 npm start
 ```
+
+---
+
+Developer: **Oakkar Thet Kyaw Oo**

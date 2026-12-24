@@ -3,6 +3,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
+  padding-top: env(safe-area-inset-top, 0px);
   background: var(--bg-header);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
@@ -305,14 +306,17 @@
 
 /* 3-Line Menu Slide-Out Left Drawer */
 .backdrop.drawer-left {
+  align-items: stretch;
   justify-content: flex-start;
   padding: 0;
+  overflow: hidden;
 }
 
 .menu-drawer-box {
   width: 100%;
-  max-width: 330px;
-  height: 100vh;
+  max-width: min(330px, 86vw);
+  height: 100%;
+  max-height: 100dvh;
   background: var(--bg-white);
   border-right: 1px solid var(--border-strong);
   display: flex;
@@ -358,7 +362,9 @@
   flex-direction: column;
   gap: 4px;
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .menu-section-caption {
@@ -409,12 +415,20 @@
 }
 
 .menu-foot {
-  padding: 14px 16px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.menu-foot .btn-sm {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 
 /* Slim, Compact Deep-Slate Footer */
@@ -422,7 +436,7 @@
   background: var(--footer-bg);
   border-top: 1px solid var(--footer-border);
   color: var(--footer-text);
-  padding: 13px 0;
+  padding: 13px 0 calc(13px + env(safe-area-inset-bottom, 0px));
 }
 
 .footer.footer-home-dark {

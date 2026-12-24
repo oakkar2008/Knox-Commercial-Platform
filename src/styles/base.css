@@ -95,6 +95,7 @@
 html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 body {
@@ -103,7 +104,8 @@ body {
   background: var(--bg-white);
   color: var(--text-main);
   line-height: 1.55;
-  overflow-x: hidden;
+  overflow-x: clip;
+  width: 100%;
   transition: background-color 0.22s ease, color 0.22s ease;
 }
 
@@ -429,10 +431,17 @@ a {
   font-size: 13px;
 }
 
+.panel-body,
+.menu-nav-list,
+.auth-slideover-body {
+  overscroll-behavior: contain;
+}
+
 .toast {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   right: 20px;
+  max-width: calc(100vw - 32px);
   z-index: 95;
   display: inline-flex;
   align-items: center;
@@ -446,6 +455,20 @@ a {
   font-weight: 500;
   box-shadow: var(--shadow-lg);
   animation: toastSlide 0.24s var(--ease);
+}
+
+@media (max-width: 720px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .toast {
+    left: 16px;
+    right: 16px;
+    justify-content: center;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

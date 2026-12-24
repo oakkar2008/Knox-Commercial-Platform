@@ -98,6 +98,25 @@ export function App() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const anyOverlayOpen =
+    menuOpen ||
+    Boolean(activeProduct) ||
+    cartOpen ||
+    authOpen ||
+    accountOpen ||
+    settingsOpen ||
+    aboutOpen ||
+    adminOpen;
+
+  useEffect(() => {
+    if (!anyOverlayOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [anyOverlayOpen]);
+
   const navigateTo = useCallback((nextView: 'home' | 'store') => {
     setView(nextView);
     const targetPath = nextView === 'store' ? '/store' : '/';
